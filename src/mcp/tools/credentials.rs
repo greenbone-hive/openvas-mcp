@@ -456,7 +456,7 @@ pub enum ActiveDirectoryObjectType {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct VerifyActiveDirectoryConnectorParams {
     /// Connector settings to verify (host, bind_dn, base_dn, bind_password
-    /// and tls_mode are required; clear_port is not accepted)
+    /// and tls_mode are required; clear_port must not be set)
     pub active_directory: ActiveDirectoryConnector,
 }
 
@@ -485,8 +485,11 @@ pub struct SearchActiveDirectoryObjectsParams {
     pub object_types: Option<Vec<ActiveDirectoryObjectType>>,
 }
 
-/// Active Directory connector settings of an `ad` credential.
+/// Active Directory connector settings of an `ad` credential. Unknown keys
+/// are rejected: the gateway reads connector fields back in camelCase, and a
+/// caller echoing those names would otherwise send an empty change.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ActiveDirectoryConnector {
     /// Directory server host name or address
     pub host: Option<String>,

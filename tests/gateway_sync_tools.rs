@@ -1,5 +1,5 @@
 //! Mock-gateway tests for the surface added to stay in lockstep with the
-//! rust-gvm-api contract (121 paths / 199 operations): every new tool is
+//! rust-gvm-api contract (0.8.2: 125 paths / 203 operations): every new tool is
 //! exercised for its exact method, path, query and body shape so a drift
 //! between this server and the gateway spec fails here, not in production.
 
@@ -38,13 +38,15 @@ use gvm_mcp::mcp::tools::secinfo::SecInfoIdParams;
 use gvm_mcp::mcp::tools::tags::{CreateTagParams, UpdateTagParams};
 use gvm_mcp::mcp::tools::targets::{
     CreateOciImageTargetParams, CreateTargetParams, CreateWebApplicationTargetParams,
-    UpdateOciImageTargetParams, UpdateWebApplicationTargetParams,
+    UpdateOciImageTargetParams, UpdateTargetParams, UpdateWebApplicationTargetParams,
 };
 use gvm_mcp::mcp::tools::tasks::{CreateTaskParams, UpdateTaskParams};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use support::config_for;
-use wiremock::matchers::{body_json, header, method, path, query_param, query_param_is_missing};
+use wiremock::matchers::{
+    body_json, body_string, header, method, path, query_param, query_param_is_missing,
+};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn json_of(result: &CallToolResult) -> serde_json::Value {
@@ -826,6 +828,18 @@ async fn active_directory_credentials_send_the_connector_object() {
     .unwrap();
     let result = mcp.update_credential(Parameters(updated)).await.unwrap();
     assert_eq!(assert_ok(&result)["id"], "x-1");
+
+    // The gateway returns connector fields in camelCase. Echoing them back
+    // must fail loudly instead of sending an empty, silently ignored change.
+    let error = serde_json::from_value::<UpdateCredentialParams>(serde_json::json!({
+        "id": "x-1",
+        "active_directory": {"bindDn": "CN=scanner,DC=corp,DC=example"}
+    }))
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("unknown field `bindDn`"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
@@ -835,6 +849,7 @@ async fn active_directory_verification_and_search_routes() {
         .and(path(
             "/gvm/public/v1/credentials/x-1/actions/verify-active-directory",
         ))
+        .and(body_string(""))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
@@ -970,6 +985,16 @@ async fn target_provenance_is_sent_and_preserved() {
         .expect(1)
         .mount(&server)
         .await;
+    Mock::given(method("PUT"))
+        .and(path("/gvm/public/v1/targets/x-1"))
+        .and(body_json(serde_json::json!({"source": "manual"})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "id": "x-1", "name": "ad-servers", "hosts": ["web01.corp.example"],
+            "source": "manual"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
 
     let params: CreateTargetParams = serde_json::from_value(serde_json::json!({
         "name": "ad-servers", "hosts": ["web01.corp.example"], "source": "active_directory"
@@ -982,6 +1007,12 @@ async fn target_provenance_is_sent_and_preserved() {
     assert_eq!(
         assert_ok(&mcp.get_target(Parameters(by_id())).await.unwrap())["source"],
         "active_directory"
+    );
+    let update: UpdateTargetParams =
+        serde_json::from_value(serde_json::json!({"id": "x-1", "source": "manual"})).unwrap();
+    assert_eq!(
+        assert_ok(&mcp.update_target(Parameters(update)).await.unwrap())["source"],
+        "manual"
     );
 }
 
@@ -2048,6 +2079,7 @@ async fn agent_routes_match_spec() {
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
                 "id": "ag-1", "name": "sensor-1", "status": "active", "version": "1.0",
+                "operatingSystem": "Debian GNU/Linux 12", "architecture": "amd64",
                 "authorized": true, "config": {"heartbeat": {}}, "writable": true
             }))),
         )
@@ -2149,7 +2181,7 @@ async fn agent_routes_match_spec() {
     Mock::given(method("PUT"))
         .and(path("/gvm/public/v1/agent-groups/grp-1"))
         .and(body_json(serde_json::json!({
-            "schedulerCronTime": "0 2 * * *", "comment": "nightly"
+            "schedulerCronTime": "0 2 * * *", "maxDelaySeconds": 0, "comment": "nightly"
         })))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "grp-1"})))
         .expect(1)
@@ -2169,6 +2201,11 @@ async fn agent_routes_match_spec() {
             .unwrap(),
     );
     assert_eq!(agents["agents"][0]["authorized"], true);
+    assert_eq!(
+        agents["agents"][0]["operatingSystem"],
+        "Debian GNU/Linux 12"
+    );
+    assert_eq!(agents["agents"][0]["architecture"], "amd64");
     assert!(agents["agents"][0].get("config").is_none());
     assert_eq!(
         assert_ok(
@@ -2276,7 +2313,7 @@ async fn agent_routes_match_spec() {
             &mcp.update_agent_group(Parameters(UpdateAgentGroupParams {
                 id: "grp-1".into(),
                 scheduler_cron_time: "0 2 * * *".into(),
-                max_delay_seconds: None,
+                max_delay_seconds: Some(0),
                 name: None,
                 comment: Some("nightly".into()),
                 agent_ids: None,

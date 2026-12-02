@@ -52,8 +52,7 @@ pub struct UpdateAgentParams {
     pub update_to_latest: Option<bool>,
     pub comment: Option<String>,
     /// Agent configuration update object (agentControl.retry,
-    /// agentScriptExecutor, heartbeat, fileSearch.excludedPaths), as in the
-    /// gateway's AgentConfigUpdate.
+    /// agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate.
     /// agentScriptExecutor.schedulerCronTime entries are cron strings or
     /// {cron, maxDelaySeconds} objects; responses always use the object form
     pub config: Option<serde_json::Value>,

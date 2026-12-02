@@ -82,6 +82,23 @@ class GatewaySyncCheckTests(unittest.TestCase):
         problems = self.problems(spec("/gvm/public/v1", probe_path="/health"))
         self.assertTrue(any(p.startswith("ROUTE") and " /health " in p for p in problems), problems)
 
+    def test_probe_moved_under_the_api_base_is_reported_not_a_crash(self) -> None:
+        problems = self.problems(spec("/gvm/public/v1", probe_server="/gvm/public/v1", probe_path="/health"))
+        self.assertTrue(
+            any(p.startswith("MISSING") and "/health" in p for p in problems), problems
+        )
+        self.assertTrue(
+            any(p.startswith("STALE") and "openvas_test_connection" in p for p in problems),
+            problems,
+        )
+
+    def test_unknown_collection_is_missing_not_a_crash(self) -> None:
+        source = spec("/gvm/public/v1").replace("/targets:", "/widgets:")
+        problems = self.problems(source)
+        self.assertTrue(
+            any(p.startswith("MISSING") and "/widgets" in p for p in problems), problems
+        )
+
     def test_prefixes_come_from_the_gateway_client(self) -> None:
         self.assertEqual(client_prefixes(), (API, PROBES))
 

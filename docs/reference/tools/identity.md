@@ -101,7 +101,7 @@ Delete a role (to the trashcan by default; `ultimate` deletes permanently).
 
 **Delete user** · destructive
 
-Delete a user account. The deletion is permanent: gvmd keeps no trashcan for users, so there is no `ultimate` option.
+Delete a user account. Unlike other delete tools there is no `ultimate` option: gvmd offers no caller-selectable permanence mode for users, so treat the deletion as permanent.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |

@@ -218,8 +218,9 @@ impl GvmMcpServer {
         .await
     }
 
-    /// Delete a user account. The deletion is permanent: gvmd keeps no
-    /// trashcan for users, so there is no `ultimate` option.
+    /// Delete a user account. Unlike other delete tools there is no
+    /// `ultimate` option: gvmd offers no caller-selectable permanence mode
+    /// for users, so treat the deletion as permanent.
     #[tool(
         name = "openvas_delete_user",
         annotations(title = "Delete user", read_only_hint = false, destructive_hint = true)

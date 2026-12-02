@@ -126,10 +126,15 @@ def tool_for(method: str, path: str) -> str | None:
     if res == "reports" and len(parts) == 3 and parts[1] == "{id}" and parts[2] in REPORT_PAGE:
         return f"openvas_get_report_{REPORT_PAGE[parts[2]]}"
     if len(parts) == 1:
+        if method == "GET" and res in LIST_NAME:
+            return LIST_NAME[res]
+        stem = STEM.get(res)
+        if not stem:
+            return None
         if method == "GET":
-            return LIST_NAME.get(res) or f"openvas_list_{STEM[res]}s"
+            return f"openvas_list_{stem}s"
         if method == "POST":
-            return f"openvas_create_{STEM[res]}"
+            return f"openvas_create_{stem}"
     if len(parts) == 2 and parts[1] == "{id}":
         stem = STEM.get(res)
         if not stem:

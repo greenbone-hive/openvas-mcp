@@ -145,7 +145,7 @@ Authorize, update or reconfigure an agent. Idempotent (PUT).
 | --- | --- | --- | --- |
 | `authorized` | boolean | no | Authorize (true) or revoke (false) the agent |
 | `comment` | string | no |  |
-| `config` | any | no | Agent configuration update object (agentControl.retry, agentScriptExecutor, heartbeat, fileSearch.excludedPaths), as in the gateway's AgentConfigUpdate. agentScriptExecutor.schedulerCronTime entries are cron strings or {cron, maxDelaySeconds} objects; responses always use the object form |
+| `config` | any | no | Agent configuration update object (agentControl.retry, agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate. agentScriptExecutor.schedulerCronTime entries are cron strings or {cron, maxDelaySeconds} objects; responses always use the object form |
 | `id` | string | yes | Agent UUID |
 | `update_to_latest` | boolean | no | Request an update to the latest agent version |
 
