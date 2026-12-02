@@ -39,7 +39,7 @@ const MAX_IN_FLIGHT_LIMIT: usize = 64;
     about = "MCP server for Greenbone Vulnerability Management via the GVM REST gateway"
 )]
 pub struct Cli {
-    /// Base URL of the rust-gvm-api REST gateway (origin, without /api/v1)
+    /// Base URL of the rust-gvm-api REST gateway (origin, without /gvm/public/v1)
     #[arg(long, env = "GVM_GATEWAY_URL", default_value = "http://127.0.0.1:8080")]
     pub gateway_url: Url,
 

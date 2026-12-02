@@ -19,7 +19,7 @@ MCP client (Claude, IDEs, agents)
     gvm-mcp
       │  HTTP/JSON, forwards the caller's gvmd identity
       ▼
-rust-gvm-api REST gateway        /api/v1
+rust-gvm-api REST gateway        /gvm/public/v1
       │  GMP over Unix socket
       ▼
     gvmd

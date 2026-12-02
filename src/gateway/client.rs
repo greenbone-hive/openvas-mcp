@@ -37,9 +37,11 @@ use super::error::{GatewayError, error_from_response};
 use super::models::{HealthStatus, ReadinessStatus, SessionCreated, VersionInfo};
 use super::sessions::{IdentityKey, PooledSession, SUSPEND_AFTER_FAILURE, SessionPool, Slot};
 
-/// Path prefix of the versioned API surface. Liveness/readiness probes live
-/// at the unversioned root.
-const API_PREFIX: [&str; 2] = ["api", "v1"];
+/// Path prefix of the versioned API surface (rust-gvm-api 0.8.0 and later).
+const API_PREFIX: [&str; 3] = ["gvm", "public", "v1"];
+
+/// Path prefix of the unversioned liveness/readiness probes.
+const PROBE_PREFIX: [&str; 1] = ["gvm"];
 
 /// Attempts for a request the gateway answered with its per-user session
 /// cap (the cap clears as soon as another request of the user completes).
@@ -216,27 +218,29 @@ impl GatewayClient {
         })
     }
 
-    /// URL under `/api/v1`.
+    /// URL under `/gvm/public/v1`.
     pub fn api_url(&self, segments: &[&str]) -> Url {
         let mut all = API_PREFIX.to_vec();
         all.extend_from_slice(segments);
         join_url(&self.base_url, &all)
     }
 
-    /// URL at the unversioned root (health/readiness probes).
-    pub fn root_url(&self, segments: &[&str]) -> Url {
-        join_url(&self.base_url, segments)
+    /// URL of an unversioned probe under `/gvm` (health/readiness).
+    pub fn probe_url(&self, segments: &[&str]) -> Url {
+        let mut all = PROBE_PREFIX.to_vec();
+        all.extend_from_slice(segments);
+        join_url(&self.base_url, &all)
     }
 
-    /// `GET /health` — liveness, unauthenticated.
+    /// `GET /gvm/health` — liveness, unauthenticated.
     pub async fn health(&self) -> Result<HealthStatus, GatewayError> {
-        self.get_unauthenticated(self.root_url(&["health"])).await
+        self.get_unauthenticated(self.probe_url(&["health"])).await
     }
 
-    /// `GET /ready` — readiness, unauthenticated. The gateway answers 503
+    /// `GET /gvm/ready` — readiness, unauthenticated. The gateway answers 503
     /// with the same body shape while gvmd is unreachable; both are decoded.
     pub async fn ready(&self) -> Result<ReadinessStatus, GatewayError> {
-        let url = self.root_url(&["ready"]);
+        let url = self.probe_url(&["ready"]);
         let response = self.http.get(url.clone()).send().await?;
         let status = response.status();
         if status.is_success() || status.as_u16() == 503 {
@@ -251,7 +255,7 @@ impl GatewayClient {
         Err(error_from_response(response).await)
     }
 
-    /// `GET /api/v1/version` — gvmd version, unauthenticated.
+    /// `GET /gvm/public/v1/version` — gvmd version, unauthenticated.
     pub async fn version(&self) -> Result<VersionInfo, GatewayError> {
         self.get_unauthenticated(self.api_url(&["version"])).await
     }
@@ -264,7 +268,7 @@ impl GatewayClient {
         current_authorization(fallback)
     }
 
-    /// `POST /api/v1/session` with an explicit `Basic` credential: opens a
+    /// `POST /gvm/public/v1/session` with an explicit `Basic` credential: opens a
     /// persistent gateway session and returns its bearer token. Used for
     /// asynchronous export jobs, which the gateway binds to the session that
     /// created them (the pooled sessions of session mode are created through
@@ -280,7 +284,7 @@ impl GatewayClient {
         Ok(created.session_token)
     }
 
-    /// `DELETE /api/v1/session` for a session this server opened.
+    /// `DELETE /gvm/public/v1/session` for a session this server opened.
     pub async fn delete_session(&self, token: &str) -> Result<(), GatewayError> {
         let url = self.api_url(&["session"]);
         let sent = self
@@ -356,7 +360,7 @@ impl GatewayClient {
         });
     }
 
-    /// Authorized GET under `/api/v1`, decoded as JSON.
+    /// Authorized GET under `/gvm/public/v1`, decoded as JSON.
     pub async fn get_json<T: DeserializeOwned>(
         &self,
         segments: &[&str],
@@ -364,7 +368,7 @@ impl GatewayClient {
         self.get_json_query(segments, &[]).await
     }
 
-    /// Authorized GET under `/api/v1` with query parameters, decoded as JSON.
+    /// Authorized GET under `/gvm/public/v1` with query parameters, decoded as JSON.
     pub async fn get_json_query<T: DeserializeOwned>(
         &self,
         segments: &[&str],
@@ -377,7 +381,7 @@ impl GatewayClient {
         Self::decode(url, sent).await
     }
 
-    /// Authorized POST under `/api/v1` with a JSON body, decoded as JSON.
+    /// Authorized POST under `/gvm/public/v1` with a JSON body, decoded as JSON.
     pub async fn post_json<T: DeserializeOwned>(
         &self,
         segments: &[&str],
@@ -390,7 +394,7 @@ impl GatewayClient {
         Self::decode(url, sent).await
     }
 
-    /// Authorized POST under `/api/v1` with a raw (non-JSON) body and query
+    /// Authorized POST under `/gvm/public/v1` with a raw (non-JSON) body and query
     /// parameters, decoded as JSON. Used for the XML report import.
     pub async fn post_raw<T: DeserializeOwned>(
         &self,
@@ -411,7 +415,7 @@ impl GatewayClient {
         Self::decode(url, sent).await
     }
 
-    /// Authorized PUT under `/api/v1` with a JSON body, decoded as JSON.
+    /// Authorized PUT under `/gvm/public/v1` with a JSON body, decoded as JSON.
     pub async fn put_json<T: DeserializeOwned>(
         &self,
         segments: &[&str],
@@ -424,7 +428,7 @@ impl GatewayClient {
         Self::decode(url, sent).await
     }
 
-    /// Authorized PUT under `/api/v1` with query parameters and a JSON body,
+    /// Authorized PUT under `/gvm/public/v1` with query parameters and a JSON body,
     /// decoded as JSON (generic assets require a `type` selector).
     pub async fn put_json_query<T: DeserializeOwned>(
         &self,
@@ -439,7 +443,7 @@ impl GatewayClient {
         Self::decode(url, sent).await
     }
 
-    /// Authorized PUT under `/api/v1` with a JSON body where success carries
+    /// Authorized PUT under `/gvm/public/v1` with a JSON body where success carries
     /// no body (204; e.g. scan-config selection and preference writes).
     pub async fn put_json_empty(
         &self,
@@ -453,7 +457,7 @@ impl GatewayClient {
         Self::expect_success(sent).await
     }
 
-    /// Authorized bodyless POST under `/api/v1`, decoded as JSON.
+    /// Authorized bodyless POST under `/gvm/public/v1`, decoded as JSON.
     pub async fn post_action<T: DeserializeOwned>(
         &self,
         segments: &[&str],
@@ -463,7 +467,7 @@ impl GatewayClient {
         Self::decode(url, sent).await
     }
 
-    /// Authorized bodyless POST under `/api/v1` where the response body (if
+    /// Authorized bodyless POST under `/gvm/public/v1` where the response body (if
     /// any) carries no information (e.g. task stop, agent sync).
     pub async fn post_action_empty(&self, segments: &[&str]) -> Result<(), GatewayError> {
         let url = self.api_url(segments);
@@ -471,7 +475,7 @@ impl GatewayClient {
         Self::expect_success(sent).await
     }
 
-    /// Authorized DELETE under `/api/v1` (expects 2xx, usually 204).
+    /// Authorized DELETE under `/gvm/public/v1` (expects 2xx, usually 204).
     pub async fn delete(
         &self,
         segments: &[&str],
@@ -484,7 +488,7 @@ impl GatewayClient {
         Self::expect_success(sent).await
     }
 
-    /// Authorized GET under `/api/v1` returning raw bytes plus the
+    /// Authorized GET under `/gvm/public/v1` returning raw bytes plus the
     /// `Content-Type` and `Content-Disposition` filename (artifact
     /// downloads: rendered report exports, agent support bundles).
     ///
@@ -859,13 +863,15 @@ impl GatewayClient {
     }
 }
 
-/// `DELETE /api/v1/session` for `token`, usable from the reaper task.
+/// `DELETE /gvm/public/v1/session` for `token`, usable from the reaper task.
 async fn delete_session_at(
     http: &reqwest::Client,
     base_url: &Url,
     token: &str,
 ) -> Result<(), GatewayError> {
-    let url = join_url(base_url, &["api", "v1", "session"]);
+    let mut segments = API_PREFIX.to_vec();
+    segments.push("session");
+    let url = join_url(base_url, &segments);
     let response = http
         .delete(url)
         .header(AUTHORIZATION, format!("Bearer {token}"))
@@ -891,7 +897,7 @@ fn parse_content_disposition_filename(value: &str) -> Option<String> {
 }
 
 /// Append path segments to a base URL, preserving any base path prefix
-/// (e.g. a gateway mounted behind a reverse proxy at `/gvm`).
+/// (e.g. a gateway mounted behind a reverse proxy at `/scanner`).
 fn join_url(base: &Url, segments: &[&str]) -> Url {
     let mut url = base.clone();
     {
@@ -928,17 +934,17 @@ mod tests {
     fn join_url_appends_segments() {
         let base = Url::parse("http://gw:8080").unwrap();
         assert_eq!(
-            join_url(&base, &["api", "v1", "targets"]).as_str(),
-            "http://gw:8080/api/v1/targets"
+            join_url(&base, &["gvm", "public", "v1", "targets"]).as_str(),
+            "http://gw:8080/gvm/public/v1/targets"
         );
     }
 
     #[test]
     fn join_url_preserves_base_path_prefix() {
-        let base = Url::parse("http://proxy/gvm/").unwrap();
+        let base = Url::parse("http://proxy/scanner/").unwrap();
         assert_eq!(
-            join_url(&base, &["health"]).as_str(),
-            "http://proxy/gvm/health"
+            join_url(&base, &["gvm", "health"]).as_str(),
+            "http://proxy/scanner/gvm/health"
         );
     }
 
@@ -947,10 +953,10 @@ mod tests {
         // A caller-supplied id must stay one path segment: no traversal into
         // a sibling route, no query injection.
         let base = Url::parse("http://gw:8080").unwrap();
-        let url = join_url(&base, &["api", "v1", "targets", "../session?x=1"]);
+        let url = join_url(&base, &["gvm", "public", "v1", "targets", "../session?x=1"]);
         assert_eq!(
             url.as_str(),
-            "http://gw:8080/api/v1/targets/..%2Fsession%3Fx=1"
+            "http://gw:8080/gvm/public/v1/targets/..%2Fsession%3Fx=1"
         );
     }
 
@@ -959,11 +965,14 @@ mod tests {
         // CPE names and advisory ids contain `/`; they must be sent as one
         // percent-encoded segment so the gateway's `{id}` route receives them.
         let base = Url::parse("http://gw:8080").unwrap();
-        let url = join_url(&base, &["api", "v1", "cpes", "cpe:/a:openbsd:openssh"]);
+        let url = join_url(
+            &base,
+            &["gvm", "public", "v1", "cpes", "cpe:/a:openbsd:openssh"],
+        );
         eprintln!("encoded cpe url: {url}");
         assert_eq!(
             url.as_str(),
-            "http://gw:8080/api/v1/cpes/cpe:%2Fa:openbsd:openssh"
+            "http://gw:8080/gvm/public/v1/cpes/cpe:%2Fa:openbsd:openssh"
         );
     }
 

@@ -24,8 +24,8 @@ reports and compliance audits through a single binary.
 ## Requirements
 
 - A running [rust-gvm-api](https://github.com/greenbone-hive/rust-gvm-api)
-  REST gateway (contract 0.5.0) in front of gvmd; verified end to end against
-  gvmd 26.43.0 / GMP 22.8
+  REST gateway, version 0.8.0 or later, in front of gvmd; verified end to end
+  against gvmd 26.43.0 / GMP 22.8
 - Rust 1.90 or later, to build from source
 - Docker, for the container image and the live end-to-end tests
 
@@ -80,7 +80,7 @@ over `GVM_PASSWORD`.
 
 | Required | Variable                  | Default                   | Description                                                                                              |
 |----------|---------------------------|---------------------------|----------------------------------------------------------------------------------------------------------|
-| no       | `GVM_GATEWAY_URL`         | `http://127.0.0.1:8080`   | Origin of the rust-gvm-api gateway, without `/api/v1`                                                    |
+| no       | `GVM_GATEWAY_URL`         | `http://127.0.0.1:8080`   | Origin of the rust-gvm-api gateway, without `/gvm/public/v1`                                                |
 | no*      | `GVM_USERNAME`            |                           | gvmd username of the fallback identity (stdio, and HTTP callers that send no `Authorization`)            |
 | no*      | `GVM_PASSWORD`            |                           | gvmd password of the fallback identity; also read from `GVM_PASSWORD_FILE`                               |
 | no       | `MCP_TRANSPORT`           | `stdio`                   | `stdio` or `streamable-http`                                                                             |

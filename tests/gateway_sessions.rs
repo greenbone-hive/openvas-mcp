@@ -28,7 +28,7 @@ fn session_created(token: &str) -> ResponseTemplate {
 
 async fn mount_session(server: &MockServer, basic: &str, token: &str) {
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", basic))
         .respond_with(session_created(token))
         .mount(server)
@@ -39,14 +39,14 @@ async fn mount_session(server: &MockServer, basic: &str, token: &str) {
 async fn one_login_per_identity_then_bearer_reuse() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(session_created("pooled-1"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer pooled-1"))
         .respond_with(empty_page())
         .expect(3)
@@ -65,13 +65,13 @@ async fn one_login_per_identity_then_bearer_reuse() {
 async fn burst_of_first_calls_performs_a_single_login() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("pooled-burst").set_delay(Duration::from_millis(100)))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer pooled-burst"))
         .respond_with(empty_page())
         .expect(6)
@@ -94,26 +94,26 @@ async fn rejected_session_is_recreated_once_and_the_call_retried() {
     // First login yields "old", the second "new": the mock for "old" is
     // consumed once, so the next creation falls through to "new".
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("old"))
         .up_to_n_times(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("new"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer old"))
         .respond_with(problem_response(401, "session_expired", "Unauthorized"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer new"))
         .respond_with(empty_page())
         .expect(1)
@@ -133,33 +133,33 @@ fn backend_unavailable() -> ResponseTemplate {
 async fn a_session_whose_backend_died_is_dropped_and_reads_are_retried() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("poisoned"))
         .up_to_n_times(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("fresh"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", "Bearer poisoned"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer poisoned"))
         .respond_with(backend_unavailable())
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer fresh"))
         .respond_with(empty_page())
         .expect(1)
@@ -179,33 +179,33 @@ async fn a_session_whose_backend_died_is_dropped_and_reads_are_retried() {
 async fn a_failed_write_on_a_dead_session_is_not_repeated_but_the_session_is_dropped() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("poisoned"))
         .up_to_n_times(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("fresh"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer poisoned"))
         .respond_with(backend_unavailable())
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer fresh"))
         .respond_with(empty_page())
         .expect(0)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer fresh"))
         .respond_with(empty_page())
         .expect(1)
@@ -230,7 +230,7 @@ async fn a_second_401_is_a_credential_error_not_a_loop() {
     let server = MockServer::start().await;
     mount_session(&server, EXPECTED_BASIC, "tok").await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(problem_response(401, "unauthorized", "Unauthorized"))
         .expect(2)
         .mount(&server)
@@ -248,13 +248,13 @@ async fn a_second_401_is_a_credential_error_not_a_loop() {
 async fn bad_credentials_fail_at_login_without_a_basic_fallback() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(problem_response(401, "unauthorized", "Unauthorized"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(empty_page())
         .expect(0)
         .mount(&server)
@@ -284,19 +284,19 @@ fn session_cap() -> ResponseTemplate {
 async fn transient_session_cap_at_login_is_retried() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_cap())
         .up_to_n_times(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_created("after-cap"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer after-cap"))
         .respond_with(empty_page())
         .expect(1)
@@ -314,13 +314,13 @@ async fn transient_session_cap_at_login_is_retried() {
 async fn persistent_session_cap_is_reported_without_a_basic_fallback() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(session_cap())
         .expect(3)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(empty_page())
         .expect(0)
         .mount(&server)
@@ -338,28 +338,28 @@ async fn persistent_session_cap_is_reported_without_a_basic_fallback() {
 async fn idle_sessions_are_closed_and_reopened_on_demand() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(session_created("idle-1"))
         .up_to_n_times(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(session_created("idle-2"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", "Bearer idle-1"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(empty_page())
         .expect(2)
         .mount(&server)
@@ -384,7 +384,7 @@ async fn gateway_without_session_endpoint_degrades_to_basic() {
     let server = MockServer::start().await;
     // Nothing mounted for /session: wiremock answers 404.
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(empty_page())
         .expect(2)
@@ -404,7 +404,7 @@ async fn gateway_without_session_endpoint_degrades_to_basic() {
             .await
             .unwrap()
             .iter()
-            .filter(|r| r.url.path() == "/api/v1/session")
+            .filter(|r| r.url.path() == "/gvm/public/v1/session")
             .count(),
         1
     );
@@ -417,14 +417,14 @@ async fn identities_never_share_a_session() {
     let other = "Basic b3RoZXI6b3RoZXI=";
     mount_session(&server, other, "other-session").await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer fallback-session"))
         .respond_with(empty_page())
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer other-session"))
         .respond_with(empty_page())
         .expect(1)
@@ -451,13 +451,13 @@ async fn identities_never_share_a_session() {
 async fn forwarded_bearer_tokens_pass_through_without_a_login() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(ResponseTemplate::new(500))
         .expect(0)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer caller-token"))
         .respond_with(empty_page())
         .expect(1)
@@ -480,7 +480,7 @@ async fn in_flight_gate_queues_parallel_calls_per_identity() {
     let server = MockServer::start().await;
     mount_session(&server, EXPECTED_BASIC, "gated").await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(empty_page().set_delay(Duration::from_millis(150)))
         .expect(6)
         .mount(&server)
@@ -523,13 +523,13 @@ async fn session_cap_429_is_retried_but_the_request_budget_is_not() {
         "application/problem+json",
     );
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(cap)
         .up_to_n_times(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(empty_page())
         .expect(1)
         .mount(&server)
@@ -544,7 +544,7 @@ async fn session_cap_429_is_retried_but_the_request_budget_is_not() {
         "application/problem+json",
     );
     Mock::given(method("GET"))
-        .and(path("/api/v1/tasks"))
+        .and(path("/gvm/public/v1/tasks"))
         .respond_with(budget)
         .expect(1)
         .mount(&server)
@@ -573,12 +573,12 @@ async fn shutdown_closes_pooled_sessions() {
     let server = MockServer::start().await;
     mount_session(&server, EXPECTED_BASIC, "closing").await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(empty_page())
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", "Bearer closing"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)

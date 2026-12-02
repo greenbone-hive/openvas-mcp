@@ -8,14 +8,14 @@
 
 use serde::{Deserialize, Serialize};
 
-/// `GET /health` — 200 response (unversioned root path).
+/// `GET /gvm/health` — 200 response (unversioned probe path).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HealthStatus {
     /// Liveness state (`ok`).
     pub status: String,
 }
 
-/// `GET /ready` — 200/503 response (unversioned root path).
+/// `GET /gvm/ready` — 200/503 response (unversioned probe path).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReadinessStatus {
     /// `ready` or `notReady`.
@@ -24,7 +24,7 @@ pub struct ReadinessStatus {
     pub reason: Option<String>,
 }
 
-/// `GET /api/v1/version` — 200 response.
+/// `GET /gvm/public/v1/version` — 200 response.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VersionInfo {
@@ -34,7 +34,7 @@ pub struct VersionInfo {
     pub gmp_version: String,
 }
 
-/// `POST /api/v1/session` — 201 response.
+/// `POST /gvm/public/v1/session` — 201 response.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionCreated {
@@ -60,7 +60,7 @@ pub struct ResourceCreated {
     pub id: String,
 }
 
-/// A scan target as served by `GET /api/v1/targets[/{id}]`.
+/// A scan target as served by `GET /gvm/public/v1/targets[/{id}]`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
@@ -93,7 +93,7 @@ pub struct Target {
     pub writable: Option<bool>,
 }
 
-/// `GET /api/v1/targets` — 200 response.
+/// `GET /gvm/public/v1/targets` — 200 response.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TargetList {
     pub data: Vec<Target>,
@@ -101,7 +101,7 @@ pub struct TargetList {
 }
 
 /// A scan task (or audit — same shape) as served by
-/// `GET /api/v1/tasks[/{id}]` and `GET /api/v1/audits[/{id}]`.
+/// `GET /gvm/public/v1/tasks[/{id}]` and `GET /gvm/public/v1/audits[/{id}]`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
@@ -154,14 +154,14 @@ pub struct Task {
     pub writable: Option<bool>,
 }
 
-/// `GET /api/v1/tasks` — 200 response.
+/// `GET /gvm/public/v1/tasks` — 200 response.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaskList {
     pub data: Vec<Task>,
     pub pagination: Pagination,
 }
 
-/// `POST /api/v1/tasks|audits/{id}/start|resume` — 200 response.
+/// `POST /gvm/public/v1/tasks|audits/{id}/start|resume` — 200 response.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskAction {

@@ -412,7 +412,7 @@ async fn e2e_01_bootstrap_and_read_catalogs() {
     let conn = must(
         &mcp.test_connection().await.unwrap(),
         "GET",
-        "/health + /ready + /version + /targets",
+        "/gvm/health + /gvm/ready + /version + /targets",
         "openvas_test_connection",
     );
     assert_eq!(conn["gatewayStatus"], "ok");

@@ -107,7 +107,7 @@ async fn clone_tools_post_to_clone_subresource() {
         "web-application-targets",
     ] {
         Mock::given(method("POST"))
-            .and(path(format!("/api/v1/{resource}/x-1/clone")))
+            .and(path(format!("/gvm/public/v1/{resource}/x-1/clone")))
             .respond_with(created())
             .expect(1)
             .mount(&server)
@@ -138,7 +138,7 @@ async fn clone_tools_post_to_clone_subresource() {
 async fn timezones_passthrough() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/timezones"))
+        .and(path("/gvm/public/v1/timezones"))
         .and(header("authorization", support::EXPECTED_BASIC))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{"name": "Europe/Istanbul", "offset": "+03:00"}]
@@ -156,7 +156,7 @@ async fn timezones_passthrough() {
 async fn create_task_sends_variant_selectors_and_preferences() {
     let (server, mcp) = server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks"))
+        .and(path("/gvm/public/v1/tasks"))
         .and(body_json(serde_json::json!({
             "name": "crawl shop",
             "type": "webApplication",
@@ -201,7 +201,7 @@ async fn create_task_sends_variant_selectors_and_preferences() {
 async fn create_import_task_sends_only_type_name_comment() {
     let (server, mcp) = server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks"))
+        .and(path("/gvm/public/v1/tasks"))
         .and(body_json(
             serde_json::json!({"name": "imports", "type": "import"}),
         ))
@@ -236,7 +236,7 @@ async fn create_import_task_sends_only_type_name_comment() {
 async fn update_task_sends_alterable_observers_preferences() {
     let (server, mcp) = server().await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/tasks/t-1"))
+        .and(path("/gvm/public/v1/tasks/t-1"))
         .and(body_json(serde_json::json!({
             "alterable": true,
             "observers": ["bob"],
@@ -277,7 +277,7 @@ async fn update_task_sends_alterable_observers_preferences() {
 async fn audit_lifecycle_hits_audit_routes() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/audits"))
+        .and(path("/gvm/public/v1/audits"))
         .and(query_param("filter", "name~pci"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
@@ -290,7 +290,7 @@ async fn audit_lifecycle_hits_audit_routes() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/audits/a-1"))
+        .and(path("/gvm/public/v1/audits/a-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "a-1", "name": "pci audit", "status": "Done"
         })))
@@ -298,7 +298,7 @@ async fn audit_lifecycle_hits_audit_routes() {
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/audits"))
+        .and(path("/gvm/public/v1/audits"))
         .and(body_json(serde_json::json!({
             "name": "pci audit", "targetId": "tg-1", "scanConfigId": "pol-1", "scannerId": "s-1"
         })))
@@ -307,7 +307,7 @@ async fn audit_lifecycle_hits_audit_routes() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/audits/a-1"))
+        .and(path("/gvm/public/v1/audits/a-1"))
         .and(body_json(serde_json::json!({"comment": "quarterly"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "a-1", "name": "pci audit", "status": "New", "comment": "quarterly"
@@ -317,7 +317,7 @@ async fn audit_lifecycle_hits_audit_routes() {
         .await;
     for action in ["start", "resume"] {
         Mock::given(method("POST"))
-            .and(path(format!("/api/v1/audits/a-1/{action}")))
+            .and(path(format!("/gvm/public/v1/audits/a-1/{action}")))
             .respond_with(
                 ResponseTemplate::new(200).set_body_json(serde_json::json!({"reportId": "r-9"})),
             )
@@ -326,14 +326,14 @@ async fn audit_lifecycle_hits_audit_routes() {
             .await;
     }
     Mock::given(method("POST"))
-        .and(path("/api/v1/audits/a-1/stop"))
+        .and(path("/gvm/public/v1/audits/a-1/stop"))
         .respond_with(ResponseTemplate::new(200))
         .expect(1)
         .mount(&server)
         .await;
     // Audits have no `ultimate` option.
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/audits/a-1"))
+        .and(path("/gvm/public/v1/audits/a-1"))
         .and(query_param_is_missing("ultimate"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -419,7 +419,7 @@ async fn audit_lifecycle_hits_audit_routes() {
 async fn policy_crud_hits_policy_routes() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/policies"))
+        .and(path("/gvm/public/v1/policies"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
                 "id": "pol-1", "name": "CIS", "usageType": "policy", "familyCount": 3,
@@ -429,14 +429,14 @@ async fn policy_crud_hits_policy_routes() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/policies/pol-1"))
+        .and(path("/gvm/public/v1/policies/pol-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "pol-1", "name": "CIS", "usageType": "policy"
         })))
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/policies"))
+        .and(path("/gvm/public/v1/policies"))
         .and(body_json(serde_json::json!({
             "name": "CIS copy", "basePolicyId": "pol-1", "comment": "tuned"
         })))
@@ -445,7 +445,7 @@ async fn policy_crud_hits_policy_routes() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/policies/pol-1"))
+        .and(path("/gvm/public/v1/policies/pol-1"))
         .and(body_json(serde_json::json!({"name": "CIS v2"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "pol-1", "name": "CIS v2"
@@ -454,7 +454,7 @@ async fn policy_crud_hits_policy_routes() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/policies/pol-1"))
+        .and(path("/gvm/public/v1/policies/pol-1"))
         .and(query_param_is_missing("ultimate"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -503,7 +503,7 @@ async fn policy_crud_hits_policy_routes() {
 async fn create_scan_config_always_sends_base_id() {
     let (server, mcp) = server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/scan-configs"))
+        .and(path("/gvm/public/v1/scan-configs"))
         .and(body_json(
             serde_json::json!({"name": "tuned", "baseScanConfigId": "sc-base"}),
         ))
@@ -526,7 +526,7 @@ async fn create_scan_config_always_sends_base_id() {
 async fn scan_config_subresources_use_spec_paths_and_bodies() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/scan-configs/sc-1/nvts"))
+        .and(path("/gvm/public/v1/scan-configs/sc-1/nvts"))
         .and(query_param("family", "Web Servers"))
         .and(query_param("perPage", "5"))
         .and(query_param_is_missing("filter"))
@@ -541,7 +541,7 @@ async fn scan_config_subresources_use_spec_paths_and_bodies() {
         .await;
     Mock::given(method("GET"))
         .and(path(
-            "/api/v1/scan-configs/sc-1/nvts/1.3.6.1.4.1.25623.1.0.1",
+            "/gvm/public/v1/scan-configs/sc-1/nvts/1.3.6.1.4.1.25623.1.0.1",
         ))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "oid": "1.3.6.1.4.1.25623.1.0.1", "name": "Apache", "tags": "kept"
@@ -550,7 +550,7 @@ async fn scan_config_subresources_use_spec_paths_and_bodies() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/scan-configs/sc-1/preferences"))
+        .and(path("/gvm/public/v1/scan-configs/sc-1/preferences"))
         .and(query_param("nvtOid", "1.3.6.1.4.1.25623.1.0.1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{"name": "Timeout", "value": "60", "nvt": {"oid": "1.3.6.1.4.1.25623.1.0.1"}}]
@@ -559,7 +559,7 @@ async fn scan_config_subresources_use_spec_paths_and_bodies() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/scan-configs/sc-1/preferences/Timeout"))
+        .and(path("/gvm/public/v1/scan-configs/sc-1/preferences/Timeout"))
         .and(query_param_is_missing("nvtOid"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "name": "Timeout", "value": "60"
@@ -568,7 +568,7 @@ async fn scan_config_subresources_use_spec_paths_and_bodies() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/scan-configs/sc-1/preferences/Timeout"))
+        .and(path("/gvm/public/v1/scan-configs/sc-1/preferences/Timeout"))
         .and(body_json(
             serde_json::json!({"nvtOid": "1.3.6.1.4.1.25623.1.0.1", "value": "120"}),
         ))
@@ -577,7 +577,7 @@ async fn scan_config_subresources_use_spec_paths_and_bodies() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/scan-configs/sc-1/family-selection"))
+        .and(path("/gvm/public/v1/scan-configs/sc-1/family-selection"))
         .and(body_json(serde_json::json!({
             "families": [{"name": "Web Servers", "growing": true, "all": false}],
             "autoAddNewFamilies": false
@@ -589,7 +589,7 @@ async fn scan_config_subresources_use_spec_paths_and_bodies() {
     Mock::given(method("PUT"))
         // Family names travel as one percent-encoded path segment.
         .and(path(
-            "/api/v1/scan-configs/sc-1/families/Web%20Servers/nvts",
+            "/gvm/public/v1/scan-configs/sc-1/families/Web%20Servers/nvts",
         ))
         .and(body_json(
             serde_json::json!({"nvtOids": ["1.3.6.1.4.1.25623.1.0.1"]}),
@@ -688,7 +688,7 @@ async fn scan_config_subresources_use_spec_paths_and_bodies() {
 async fn generic_configs_pass_usage_type_and_support_delete() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/configs"))
+        .and(path("/gvm/public/v1/configs"))
         .and(query_param("usageType", "policy"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
@@ -700,7 +700,7 @@ async fn generic_configs_pass_usage_type_and_support_delete() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/configs/c-1"))
+        .and(path("/gvm/public/v1/configs/c-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "c-1", "name": "CIS", "usageType": "policy"
         })))
@@ -708,7 +708,7 @@ async fn generic_configs_pass_usage_type_and_support_delete() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/configs/x-1"))
+        .and(path("/gvm/public/v1/configs/x-1"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -744,7 +744,7 @@ async fn generic_configs_pass_usage_type_and_support_delete() {
 async fn store_backed_credential_sends_store_fields() {
     let (server, mcp) = server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/credentials"))
+        .and(path("/gvm/public/v1/credentials"))
         .and(body_json(serde_json::json!({
             "name": "vault-ssh", "type": "cs_up", "credentialStoreId": "store-1",
             "vaultId": "kv/ssh", "hostIdentifier": "web01"
@@ -779,7 +779,7 @@ async fn store_backed_credential_sends_store_fields() {
 async fn credential_store_admin_routes() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/credential-stores"))
+        .and(path("/gvm/public/v1/credential-stores"))
         .and(query_param_is_missing("page"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{"id": "store-1", "name": "vault", "writable": true}]
@@ -788,7 +788,7 @@ async fn credential_store_admin_routes() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/credential-stores/store-1"))
+        .and(path("/gvm/public/v1/credential-stores/store-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "store-1", "name": "vault", "host": "vault.example"
         })))
@@ -796,7 +796,7 @@ async fn credential_store_admin_routes() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/credential-stores/store-1"))
+        .and(path("/gvm/public/v1/credential-stores/store-1"))
         .and(body_json(serde_json::json!({
             "active": true, "host": "vault.example", "port": 8200,
             "preferences": [{"name": "token", "value": "s3cret"}]
@@ -808,7 +808,9 @@ async fn credential_store_admin_routes() {
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/credential-stores/store-1/actions/verify"))
+        .and(path(
+            "/gvm/public/v1/credential-stores/store-1/actions/verify",
+        ))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
@@ -918,7 +920,7 @@ async fn report_pages_keep_their_spec_row_keys() {
     ];
     for (page, row, _, _) in &pages {
         Mock::given(method("GET"))
-            .and(path(format!("/api/v1/reports/rep-1/{page}")))
+            .and(path(format!("/gvm/public/v1/reports/rep-1/{page}")))
             .and(query_param("page", "2"))
             .respond_with(ResponseTemplate::new(200).set_body_json(list_body(row.clone())))
             .expect(1)
@@ -973,7 +975,7 @@ async fn report_pages_keep_their_spec_row_keys() {
 async fn get_report_forwards_embedded_result_paging() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/reports/rep-1"))
+        .and(path("/gvm/public/v1/reports/rep-1"))
         .and(query_param("page", "3"))
         .and(query_param("perPage", "10"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -998,7 +1000,7 @@ async fn get_report_forwards_embedded_result_paging() {
 async fn import_report_posts_xml_with_task_query() {
     let (server, mcp) = server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports"))
+        .and(path("/gvm/public/v1/reports"))
         .and(query_param("taskId", "t-import"))
         .and(query_param("inAssets", "false"))
         .and(header("content-type", "application/xml"))
@@ -1039,7 +1041,7 @@ async fn import_report_rejects_empty_body_locally() {
 async fn host_and_os_asset_writes() {
     let (server, mcp) = server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/hosts"))
+        .and(path("/gvm/public/v1/hosts"))
         .and(body_json(
             serde_json::json!({"value": "10.0.0.9", "comment": "lab"}),
         ))
@@ -1048,21 +1050,21 @@ async fn host_and_os_asset_writes() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/hosts/h-1"))
+        .and(path("/gvm/public/v1/hosts/h-1"))
         .and(body_json(serde_json::json!({"comment": "renamed"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "h-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/hosts/x-1"))
+        .and(path("/gvm/public/v1/hosts/x-1"))
         .and(query_param_is_missing("ultimate"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/operating-systems"))
+        .and(path("/gvm/public/v1/operating-systems"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
                 "id": "os-1", "name": "cpe:/o:linux", "title": "Linux", "hostsCount": 3,
@@ -1073,20 +1075,20 @@ async fn host_and_os_asset_writes() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/operating-systems/os-1"))
+        .and(path("/gvm/public/v1/operating-systems/os-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "os-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/operating-systems/os-1"))
+        .and(path("/gvm/public/v1/operating-systems/os-1"))
         .and(body_json(serde_json::json!({"comment": "eol"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "os-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/operating-systems/x-1"))
+        .and(path("/gvm/public/v1/operating-systems/x-1"))
         .and(query_param_is_missing("ultimate"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -1159,7 +1161,7 @@ async fn host_and_os_asset_writes() {
 async fn generic_assets_require_type_selector() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/assets"))
+        .and(path("/gvm/public/v1/assets"))
         .and(query_param("type", "tls_certificate"))
         .and(query_param("filter", "valid=1"))
         .respond_with(
@@ -1171,14 +1173,14 @@ async fn generic_assets_require_type_selector() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/assets/as-1"))
+        .and(path("/gvm/public/v1/assets/as-1"))
         .and(query_param("type", "host"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "as-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/assets/as-1"))
+        .and(path("/gvm/public/v1/assets/as-1"))
         .and(query_param("type", "os"))
         .and(body_json(serde_json::json!({"comment": "note"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "as-1"})))
@@ -1186,7 +1188,7 @@ async fn generic_assets_require_type_selector() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/assets/x-1"))
+        .and(path("/gvm/public/v1/assets/x-1"))
         .and(query_param_is_missing("ultimate"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -1240,7 +1242,7 @@ async fn generic_assets_require_type_selector() {
 async fn tls_vulnerability_and_secinfo_catalogs() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/tls-certificates"))
+        .and(path("/gvm/public/v1/tls-certificates"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
                 "id": "tls-1", "name": "CN=web", "subjectDn": "CN=web", "issuerDn": "CN=ca",
@@ -1251,7 +1253,7 @@ async fn tls_vulnerability_and_secinfo_catalogs() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/tls-certificates/tls-1"))
+        .and(path("/gvm/public/v1/tls-certificates/tls-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "tls-1", "certificate": "-----BEGIN"
         })))
@@ -1259,7 +1261,7 @@ async fn tls_vulnerability_and_secinfo_catalogs() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/vulnerabilities"))
+        .and(path("/gvm/public/v1/vulnerabilities"))
         .and(query_param("filter", "severity>7"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
@@ -1282,7 +1284,7 @@ async fn tls_vulnerability_and_secinfo_catalogs() {
         ),
     ] {
         Mock::given(method("GET"))
-            .and(path(format!("/api/v1/{resource}")))
+            .and(path(format!("/gvm/public/v1/{resource}")))
             .respond_with(
                 ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
                     "id": id, "name": id
@@ -1292,7 +1294,7 @@ async fn tls_vulnerability_and_secinfo_catalogs() {
             .mount(&server)
             .await;
         Mock::given(method("GET"))
-            .and(path(format!("/api/v1/{resource}/{encoded}")))
+            .and(path(format!("/gvm/public/v1/{resource}/{encoded}")))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "id": id, "name": id
             })))
@@ -1388,7 +1390,7 @@ async fn tls_vulnerability_and_secinfo_catalogs() {
 async fn nvt_search_uses_typed_selectors_not_filter() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/nvts"))
+        .and(path("/gvm/public/v1/nvts"))
         .and(query_param("configId", "sc-1"))
         .and(query_param("family", "Web Servers"))
         .and(query_param("includePreferences", "true"))
@@ -1429,7 +1431,7 @@ async fn nvt_search_uses_typed_selectors_not_filter() {
 async fn feeds_pass_type_and_keep_access_flags() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/feeds"))
+        .and(path("/gvm/public/v1/feeds"))
         .and(query_param("type", "NVT"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{"type": "NVT", "name": "Community", "version": "2026", "currentlySyncing": false}],
@@ -1458,7 +1460,7 @@ async fn feeds_pass_type_and_keep_access_flags() {
 async fn filter_and_tag_writes() {
     let (server, mcp) = server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/filters"))
+        .and(path("/gvm/public/v1/filters"))
         .and(body_json(serde_json::json!({
             "name": "crit", "term": "severity>9", "type": "result"
         })))
@@ -1467,21 +1469,21 @@ async fn filter_and_tag_writes() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/filters/f-1"))
+        .and(path("/gvm/public/v1/filters/f-1"))
         .and(body_json(serde_json::json!({"term": "severity>8"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "f-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/filters/x-1"))
+        .and(path("/gvm/public/v1/filters/x-1"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tags"))
+        .and(path("/gvm/public/v1/tags"))
         .and(body_json(serde_json::json!({
             "name": "env", "value": "prod", "resourceType": "task", "resourceId": "t-1",
             "active": true
@@ -1491,7 +1493,7 @@ async fn filter_and_tag_writes() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/tags/tag-1"))
+        .and(path("/gvm/public/v1/tags/tag-1"))
         .and(body_json(
             serde_json::json!({"value": "staging", "active": false}),
         ))
@@ -1500,7 +1502,7 @@ async fn filter_and_tag_writes() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/tags/x-1"))
+        .and(path("/gvm/public/v1/tags/x-1"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -1577,7 +1579,7 @@ async fn filter_and_tag_writes() {
 async fn port_list_update_sends_name_and_user_settings_filter_only() {
     let (server, mcp) = server().await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/port-lists/pl-1"))
+        .and(path("/gvm/public/v1/port-lists/pl-1"))
         .and(body_json(
             serde_json::json!({"name": "web ports", "portRange": "T:80,443"}),
         ))
@@ -1586,7 +1588,7 @@ async fn port_list_update_sends_name_and_user_settings_filter_only() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/user-settings"))
+        .and(path("/gvm/public/v1/user-settings"))
         .and(query_param("filter", "name~Rows"))
         .and(query_param_is_missing("page"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -1631,7 +1633,7 @@ async fn port_list_update_sends_name_and_user_settings_filter_only() {
 async fn oci_and_web_application_targets_crud() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/oci-image-targets"))
+        .and(path("/gvm/public/v1/oci-image-targets"))
         .and(query_param("trash", "true"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
@@ -1643,13 +1645,13 @@ async fn oci_and_web_application_targets_crud() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/oci-image-targets/oci-1"))
+        .and(path("/gvm/public/v1/oci-image-targets/oci-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "oci-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/oci-image-targets"))
+        .and(path("/gvm/public/v1/oci-image-targets"))
         .and(body_json(serde_json::json!({
             "name": "images", "imageReferences": ["reg/app:1"], "credentialId": "c-1"
         })))
@@ -1658,7 +1660,7 @@ async fn oci_and_web_application_targets_crud() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/oci-image-targets/oci-1"))
+        .and(path("/gvm/public/v1/oci-image-targets/oci-1"))
         .and(body_json(
             serde_json::json!({"imageReferences": ["reg/app:2"]}),
         ))
@@ -1667,14 +1669,14 @@ async fn oci_and_web_application_targets_crud() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/oci-image-targets/x-1"))
+        .and(path("/gvm/public/v1/oci-image-targets/x-1"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/web-application-targets"))
+        .and(path("/gvm/public/v1/web-application-targets"))
         .and(query_param_is_missing("trash"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
@@ -1686,13 +1688,13 @@ async fn oci_and_web_application_targets_crud() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/web-application-targets/wat-1"))
+        .and(path("/gvm/public/v1/web-application-targets/wat-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "wat-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/web-application-targets"))
+        .and(path("/gvm/public/v1/web-application-targets"))
         .and(body_json(serde_json::json!({
             "name": "shop", "urls": ["https://shop.example"],
             "excludeUrls": ["https://shop.example/logout"]
@@ -1702,14 +1704,14 @@ async fn oci_and_web_application_targets_crud() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/web-application-targets/wat-1"))
+        .and(path("/gvm/public/v1/web-application-targets/wat-1"))
         .and(body_json(serde_json::json!({"name": "shop v2"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "wat-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/web-application-targets/x-1"))
+        .and(path("/gvm/public/v1/web-application-targets/x-1"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -1832,7 +1834,7 @@ async fn oci_and_web_application_targets_crud() {
 async fn agent_routes_match_spec() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/agents"))
+        .and(path("/gvm/public/v1/agents"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
                 "id": "ag-1", "name": "sensor-1", "status": "active", "version": "1.0",
@@ -1843,13 +1845,13 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/agents/ag-1"))
+        .and(path("/gvm/public/v1/agents/ag-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "ag-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/agents/ag-1"))
+        .and(path("/gvm/public/v1/agents/ag-1"))
         .and(body_json(serde_json::json!({
             "authorized": true, "config": {"heartbeat": {"intervalInSeconds": 30}}
         })))
@@ -1858,20 +1860,20 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/agents/x-1"))
+        .and(path("/gvm/public/v1/agents/x-1"))
         .and(query_param_is_missing("ultimate"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/agents/sync"))
+        .and(path("/gvm/public/v1/agents/sync"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/agents/ag-1/support-bundle"))
+        .and(path("/gvm/public/v1/agents/ag-1/support-bundle"))
         .and(query_param("days", "7"))
         .and(query_param("encryption", "true"))
         .respond_with(
@@ -1884,7 +1886,7 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/agent-control-scan-configs/acsc-1"))
+        .and(path("/gvm/public/v1/agent-control-scan-configs/acsc-1"))
         .and(body_json(serde_json::json!({
             "agentDefaults": {"agentControl": {"retry": {"attempts": 3}}},
             "updateToLatest": true
@@ -1894,7 +1896,9 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/scanners/s-1/agent-installer-instruction"))
+        .and(path(
+            "/gvm/public/v1/scanners/s-1/agent-installer-instruction",
+        ))
         .and(query_param("originUrl", "https://gvm.example"))
         .and(query_param("language", "de"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -1904,7 +1908,7 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/agent-groups"))
+        .and(path("/gvm/public/v1/agent-groups"))
         .and(query_param("trash", "false"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
@@ -1916,13 +1920,13 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/agent-groups/grp-1"))
+        .and(path("/gvm/public/v1/agent-groups/grp-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "grp-1"})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/agent-groups"))
+        .and(path("/gvm/public/v1/agent-groups"))
         .and(body_json(serde_json::json!({
             "name": "edge", "schedulerCronTime": "0 * * * *", "agentIds": ["ag-1"]
         })))
@@ -1931,7 +1935,7 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/agent-groups/grp-1"))
+        .and(path("/gvm/public/v1/agent-groups/grp-1"))
         .and(body_json(serde_json::json!({
             "schedulerCronTime": "0 2 * * *", "comment": "nightly"
         })))
@@ -1940,7 +1944,7 @@ async fn agent_routes_match_spec() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/agent-groups/x-1"))
+        .and(path("/gvm/public/v1/agent-groups/x-1"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -2082,26 +2086,26 @@ async fn agent_routes_match_spec() {
 async fn test_connection_reports_readiness() {
     let (server, mcp) = server().await;
     Mock::given(method("GET"))
-        .and(path("/health"))
+        .and(path("/gvm/health"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"status": "ok"})))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/ready"))
+        .and(path("/gvm/ready"))
         .respond_with(ResponseTemplate::new(503).set_body_json(serde_json::json!({
             "status": "notReady", "reason": "gvmd socket unavailable"
         })))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/version"))
+        .and(path("/gvm/public/v1/version"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "apiVersion": "0.5.0", "gmpVersion": "22.8"
         })))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [], "pagination": {"page": 1, "perPage": 1, "total": 0, "totalPages": 0}
         })))
