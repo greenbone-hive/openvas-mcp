@@ -394,6 +394,20 @@ impl GatewayClient {
         Self::decode(url, sent).await
     }
 
+    /// Authorized POST under `/gvm/public/v1` with a JSON body where success
+    /// carries no body (204; e.g. inline connector verification).
+    pub async fn post_json_empty(
+        &self,
+        segments: &[&str],
+        body: &impl serde::Serialize,
+    ) -> Result<(), GatewayError> {
+        let url = self.api_url(segments);
+        let sent = self
+            .send_authorized(|http| http.post(url.clone()).json(body))
+            .await?;
+        Self::expect_success(sent).await
+    }
+
     /// Authorized POST under `/gvm/public/v1` with a raw (non-JSON) body and query
     /// parameters, decoded as JSON. Used for the XML report import.
     pub async fn post_raw<T: DeserializeOwned>(

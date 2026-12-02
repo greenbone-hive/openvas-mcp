@@ -66,6 +66,10 @@ pub struct ResourceCreated {
 pub struct Target {
     pub id: String,
     pub name: String,
+    /// Server-supplied provenance (`manual`, `active_directory`, or a future
+    /// value); absent on older gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
     pub hosts: Vec<String>,

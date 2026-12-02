@@ -95,6 +95,7 @@ Download an agent's support bundle (returned base64-encoded, up to 3 MB).
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
+| `anonymized` | boolean | no | Request backend anonymization of the bundle (omit for the default). Anonymization does not guarantee the bundle is safe to share |
 | `days` | integer | no | Limit the bundle to the most recent number of days (min 0) |
 | `encryption` | boolean | no | Request backend encryption of the bundle (omit for the default) |
 | `id` | string | yes | Agent UUID |
@@ -144,7 +145,7 @@ Authorize, update or reconfigure an agent. Idempotent (PUT).
 | --- | --- | --- | --- |
 | `authorized` | boolean | no | Authorize (true) or revoke (false) the agent |
 | `comment` | string | no |  |
-| `config` | any | no | Agent configuration update object (agentControl.retry, agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate. agentScriptExecutor.schedulerCronTime entries are cron strings or {cron, maxDelaySeconds} objects; responses always use the object form |
+| `config` | any | no | Agent configuration update object (agentControl.retry, agentScriptExecutor, heartbeat, fileSearch.excludedPaths), as in the gateway's AgentConfigUpdate. agentScriptExecutor.schedulerCronTime entries are cron strings or {cron, maxDelaySeconds} objects; responses always use the object form |
 | `id` | string | yes | Agent UUID |
 | `update_to_latest` | boolean | no | Request an update to the latest agent version |
 

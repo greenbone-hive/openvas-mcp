@@ -1,8 +1,11 @@
 //! Focused rust-gvm-api contract regressions added by issue #119.
 
 use gvm_mcp::mcp::tools::alerts::{AlertCondition, AlertEvent, AlertMethod};
-use gvm_mcp::mcp::tools::credentials::CredentialType;
+use gvm_mcp::mcp::tools::credentials::{
+    ActiveDirectoryObjectType, ActiveDirectorySearchScope, ActiveDirectoryTlsMode, CredentialType,
+};
 use gvm_mcp::mcp::tools::identity::{AuthenticationType, CreateUserParams};
+use gvm_mcp::mcp::tools::targets::TargetSource;
 use gvm_mcp::mcp::tools::tasks::UpdateTaskParams;
 use schemars::schema_for;
 use serde_json::{Value, json};
@@ -72,6 +75,27 @@ fn create_request_enums_match_the_closed_gateway_contract() {
             json!("cs_up"),
             json!("cs_usk"),
         ]
+    );
+    assert_eq!(
+        enum_values::<ActiveDirectoryTlsMode>(),
+        vec![json!("ldaps"), json!("starttls")]
+    );
+    assert_eq!(
+        enum_values::<ActiveDirectorySearchScope>(),
+        vec![json!("base"), json!("onelevel"), json!("subtree")]
+    );
+    assert_eq!(
+        enum_values::<ActiveDirectoryObjectType>(),
+        vec![
+            json!("ou"),
+            json!("container"),
+            json!("computer"),
+            json!("group"),
+        ]
+    );
+    assert_eq!(
+        enum_values::<TargetSource>(),
+        vec![json!("manual"), json!("active_directory")]
     );
     assert_eq!(
         enum_values::<AuthenticationType>(),

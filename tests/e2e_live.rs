@@ -314,6 +314,7 @@ async fn create_target(mcp: &GvmMcpServer, env: &Env, port_list_id: &str) -> Str
             smb_credential_id: None,
             esxi_credential_id: None,
             snmp_credential_id: None,
+            source: None,
         }))
         .await
         .unwrap();
@@ -1152,6 +1153,7 @@ async fn e2e_02_resource_lifecycles() {
             smb_credential_id: None,
             esxi_credential_id: None,
             snmp_credential_id: None,
+            source: None,
         }))
         .await
         .unwrap(),

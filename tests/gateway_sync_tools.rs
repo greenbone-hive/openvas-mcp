@@ -20,8 +20,9 @@ use gvm_mcp::mcp::tools::common::{
 };
 use gvm_mcp::mcp::tools::compliance::{CreatePolicyParams, UpdatePolicyParams};
 use gvm_mcp::mcp::tools::credentials::{
-    CreateCredentialParams, CredentialStorePreference, CredentialType, UpdateCredentialParams,
-    UpdateCredentialStoreParams,
+    CreateCredentialParams, CredentialStorePreference, CredentialType,
+    SearchActiveDirectoryObjectsParams, UpdateCredentialParams, UpdateCredentialStoreParams,
+    VerifyActiveDirectoryConnectorParams,
 };
 use gvm_mcp::mcp::tools::feeds::ListFeedsParams;
 use gvm_mcp::mcp::tools::filters::{CreateFilterParams, UpdateFilterParams};
@@ -36,8 +37,8 @@ use gvm_mcp::mcp::tools::scan_configs::{
 use gvm_mcp::mcp::tools::secinfo::SecInfoIdParams;
 use gvm_mcp::mcp::tools::tags::{CreateTagParams, UpdateTagParams};
 use gvm_mcp::mcp::tools::targets::{
-    CreateOciImageTargetParams, CreateWebApplicationTargetParams, UpdateOciImageTargetParams,
-    UpdateWebApplicationTargetParams,
+    CreateOciImageTargetParams, CreateTargetParams, CreateWebApplicationTargetParams,
+    UpdateOciImageTargetParams, UpdateWebApplicationTargetParams,
 };
 use gvm_mcp::mcp::tools::tasks::{CreateTaskParams, UpdateTaskParams};
 use rmcp::handler::server::wrapper::Parameters;
@@ -825,6 +826,163 @@ async fn active_directory_credentials_send_the_connector_object() {
     .unwrap();
     let result = mcp.update_credential(Parameters(updated)).await.unwrap();
     assert_eq!(assert_ok(&result)["id"], "x-1");
+}
+
+#[tokio::test]
+async fn active_directory_verification_and_search_routes() {
+    let (server, mcp) = server().await;
+    Mock::given(method("POST"))
+        .and(path(
+            "/gvm/public/v1/credentials/x-1/actions/verify-active-directory",
+        ))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(
+            "/gvm/public/v1/active-directory/credential-verifications",
+        ))
+        .and(body_json(serde_json::json!({
+            "activeDirectory": {
+                "host": "dc01.corp.example",
+                "bindDn": "CN=scanner,DC=corp,DC=example",
+                "baseDn": "DC=corp,DC=example", "bindPassword": "bind-secret",
+                "tlsMode": "starttls"
+            }
+        })))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/gvm/public/v1/active-directory/object-searches"))
+        .and(body_json(serde_json::json!({
+            "credentialId": "x-1", "scope": "subtree", "maxResults": 50,
+            "includeDisabledComputers": false, "targets": true,
+            "baseDn": "OU=Servers,DC=corp,DC=example",
+            "objectTypes": ["ou", "computer"]
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "objects": {
+                "truncated": true,
+                "counts": {"ou": 0, "container": 0, "group": 0, "computer": {"total": 1}},
+                "items": [{
+                    "objectType": "computer", "name": "WEB01",
+                    "distinguishedName": "CN=WEB01,OU=Servers,DC=corp,DC=example",
+                    "parentDn": "OU=Servers,DC=corp,DC=example", "description": "",
+                    "dnsHostname": "web01.corp.example"
+                }]
+            }
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let verified = assert_ok(
+        &mcp.verify_active_directory_credential(Parameters(by_id()))
+            .await
+            .unwrap(),
+    );
+    assert_eq!(verified["verified"], true);
+    assert_eq!(verified["id"], "x-1");
+
+    let connector: VerifyActiveDirectoryConnectorParams =
+        serde_json::from_value(serde_json::json!({
+            "active_directory": {
+                "host": "dc01.corp.example",
+                "bind_dn": "CN=scanner,DC=corp,DC=example",
+                "base_dn": "DC=corp,DC=example", "bind_password": "bind-secret",
+                "tls_mode": "starttls"
+            }
+        }))
+        .unwrap();
+    assert_eq!(
+        assert_ok(
+            &mcp.verify_active_directory_connector(Parameters(connector))
+                .await
+                .unwrap()
+        )["verified"],
+        true
+    );
+
+    let search: SearchActiveDirectoryObjectsParams = serde_json::from_value(serde_json::json!({
+        "credential_id": "x-1", "scope": "subtree", "max_results": 50,
+        "include_disabled_computers": false, "targets": true,
+        "base_dn": "OU=Servers,DC=corp,DC=example",
+        "object_types": ["ou", "computer"]
+    }))
+    .unwrap();
+    let found = assert_ok(
+        &mcp.search_active_directory_objects(Parameters(search))
+            .await
+            .unwrap(),
+    );
+    assert_eq!(found["objects"]["truncated"], true);
+    assert_eq!(found["objects"]["items"][0]["name"], "WEB01");
+}
+
+#[tokio::test]
+async fn failed_active_directory_verification_is_a_tool_error() {
+    // A rejected bind must never read as a successful verification.
+    let (server, mcp) = server().await;
+    Mock::given(method("POST"))
+        .and(path(
+            "/gvm/public/v1/credentials/x-1/actions/verify-active-directory",
+        ))
+        .respond_with(
+            ResponseTemplate::new(409)
+                .insert_header("content-type", "application/problem+json")
+                .set_body_json(serde_json::json!({
+                    "type": "about:blank", "code": "conflict", "title": "Conflict",
+                    "status": 409, "detail": "verification failed"
+                })),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let result = mcp
+        .verify_active_directory_credential(Parameters(by_id()))
+        .await
+        .unwrap();
+    assert_eq!(result.is_error, Some(true));
+}
+
+#[tokio::test]
+async fn target_provenance_is_sent_and_preserved() {
+    let (server, mcp) = server().await;
+    Mock::given(method("POST"))
+        .and(path("/gvm/public/v1/targets"))
+        .and(body_json(serde_json::json!({
+            "name": "ad-servers", "hosts": ["web01.corp.example"],
+            "source": "active_directory"
+        })))
+        .respond_with(created())
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/gvm/public/v1/targets/x-1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "id": "x-1", "name": "ad-servers", "hosts": ["web01.corp.example"],
+            "source": "active_directory"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let params: CreateTargetParams = serde_json::from_value(serde_json::json!({
+        "name": "ad-servers", "hosts": ["web01.corp.example"], "source": "active_directory"
+    }))
+    .unwrap();
+    assert_eq!(
+        assert_ok(&mcp.create_target(Parameters(params)).await.unwrap())["id"],
+        "new-id"
+    );
+    assert_eq!(
+        assert_ok(&mcp.get_target(Parameters(by_id())).await.unwrap())["source"],
+        "active_directory"
+    );
 }
 
 #[tokio::test]
@@ -1928,6 +2086,7 @@ async fn agent_routes_match_spec() {
         .and(path("/gvm/public/v1/agents/ag-1/support-bundle"))
         .and(query_param("days", "7"))
         .and(query_param("encryption", "true"))
+        .and(query_param("anonymized", "true"))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_bytes(b"PK\x03\x04bundle".to_vec())
@@ -2046,6 +2205,7 @@ async fn agent_routes_match_spec() {
             id: "ag-1".into(),
             days: Some(7),
             encryption: Some(true),
+            anonymized: Some(true),
         }))
         .await
         .unwrap(),

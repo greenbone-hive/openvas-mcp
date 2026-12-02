@@ -46,6 +46,7 @@ NOT_APPLICABLE = {
     ("GET", "/session"): "stateless pass-through: no persistent gateway session is held",
     ("DELETE", "/session"): "stateless pass-through: no persistent gateway session is held",
     ("GET", "/openapi.json"): "documentation route; not a workflow",
+    ("POST", "/agents/inventory-token"): "confidential token: a tool result would place it in the model context and client transcripts",
 }
 
 # Probe operations, relative to the client's probe prefix. They are served by
@@ -99,6 +100,9 @@ EXPLICIT = {
     ("PUT", "/scan-configs/{id}/family-selection"): "openvas_set_scan_config_family_selection",
     ("PUT", "/scan-configs/{id}/families/{family}/nvts"): "openvas_set_scan_config_nvt_selection",
     ("POST", "/credential-stores/{id}/actions/verify"): "openvas_verify_credential_store",
+    ("POST", "/credentials/{id}/actions/verify-active-directory"): "openvas_verify_active_directory_credential",
+    ("POST", "/active-directory/credential-verifications"): "openvas_verify_active_directory_connector",
+    ("POST", "/active-directory/object-searches"): "openvas_search_active_directory_objects",
     ("POST", "/agents/sync"): "openvas_sync_agents",
     ("GET", "/agents/{id}/support-bundle"): "openvas_get_agent_support_bundle",
     ("PUT", "/agent-control-scan-configs/{id}"): "openvas_update_agent_control_scan_config",

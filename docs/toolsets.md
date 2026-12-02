@@ -1,6 +1,6 @@
 # Toolsets
 
-The full surface is 194 tools in 25 toolsets. Tools are grouped so that a
+The full surface is 197 tools in 25 toolsets. Tools are grouped so that a
 deployment exposes only what its users need; `gvm-mcp --list-toolsets`
 prints the list below.
 
@@ -20,10 +20,10 @@ gvm-mcp --toolsets default,identity         # include user administration
 
 | Selection | Tools |
 | --------- | ----: |
-| `default` | 171 |
-| `default`, read-only | 89 |
-| `default,identity` | 194 |
-| `default,identity`, read-only | 99 |
+| `default` | 174 |
+| `default`, read-only | 90 |
+| `default,identity` | 197 |
+| `default,identity`, read-only | 100 |
 
 The `system` toolset (connection test, version, timezones) is always present.
 
@@ -40,7 +40,7 @@ Every tool of every toolset, with its parameters, is listed in the generated
 | `scan-configs` | Scan configurations, NVT and family selection, preferences, generic configs |
 | `scanners` | Scanner instances |
 | `schedules` | Scan schedules |
-| `credentials` | Authenticated-scan credentials and credential stores |
+| `credentials` | Authenticated-scan credentials, credential stores and Active Directory connectors |
 | `alerts` | Alerts and notifications |
 | `port-lists` | Port lists |
 | `results` | Individual scan results |

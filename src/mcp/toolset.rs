@@ -111,7 +111,9 @@ impl Toolset {
             }
             Toolset::Scanners => "Scanner instances",
             Toolset::Schedules => "Scan schedules",
-            Toolset::Credentials => "Authenticated-scan credentials and credential stores",
+            Toolset::Credentials => {
+                "Authenticated-scan credentials, credential stores and Active Directory connectors"
+            }
             Toolset::Alerts => "Alerts and notifications",
             Toolset::PortLists => "Port lists",
             Toolset::Results => "Individual scan results",

@@ -68,6 +68,7 @@ async fn create_target_sends_exact_camel_case_body() {
             smb_credential_id: None,
             esxi_credential_id: None,
             snmp_credential_id: None,
+            source: None,
         }))
         .await
         .unwrap();
@@ -102,6 +103,7 @@ async fn update_target_puts_partial_body_and_returns_updated_resource() {
             smb_credential_id: None,
             esxi_credential_id: None,
             snmp_credential_id: None,
+            source: None,
         }))
         .await
         .unwrap();

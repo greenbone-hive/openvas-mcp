@@ -1,5 +1,6 @@
 //! Credentials toolset: reads (secrets never leave the gateway),
-//! create/update/delete, and credential-store administration.
+//! create/update/delete, credential-store administration, and Active
+//! Directory connector verification and object search.
 
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
@@ -126,6 +127,110 @@ impl GvmMcpServer {
         {
             Ok(()) => json_result(&serde_json::json!({ "verified": true, "id": params.id })),
             Err(err) => Ok(gateway_tool_error("verifying the credential store", &err)),
+        }
+    }
+
+    /// Ask gvmd to verify a saved Active Directory (`ad`) credential by
+    /// binding to its directory server. Nothing is stored or changed.
+    #[tool(
+        name = "openvas_verify_active_directory_credential",
+        annotations(
+            title = "Verify Active Directory credential",
+            read_only_hint = false,
+            destructive_hint = false
+        )
+    )]
+    pub async fn verify_active_directory_credential(
+        &self,
+        Parameters(params): Parameters<GetByIdParams>,
+    ) -> Result<CallToolResult, McpError> {
+        match self
+            .gateway()
+            .post_action_empty(&[
+                "credentials",
+                &params.id,
+                "actions",
+                "verify-active-directory",
+            ])
+            .await
+        {
+            Ok(()) => json_result(&serde_json::json!({ "verified": true, "id": params.id })),
+            Err(err) => Ok(gateway_tool_error(
+                "verifying the Active Directory credential",
+                &err,
+            )),
+        }
+    }
+
+    /// Ask gvmd to verify Active Directory connector settings before saving
+    /// them as a credential. Nothing is stored.
+    #[tool(
+        name = "openvas_verify_active_directory_connector",
+        annotations(
+            title = "Verify Active Directory connector",
+            read_only_hint = false,
+            destructive_hint = false
+        )
+    )]
+    pub async fn verify_active_directory_connector(
+        &self,
+        Parameters(params): Parameters<VerifyActiveDirectoryConnectorParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let body = Body::new()
+            .set("activeDirectory", params.active_directory.into_value())
+            .into_value();
+        match self
+            .gateway()
+            .post_json_empty(&["active-directory", "credential-verifications"], &body)
+            .await
+        {
+            Ok(()) => json_result(&serde_json::json!({ "verified": true })),
+            Err(err) => Ok(gateway_tool_error(
+                "verifying the Active Directory connector",
+                &err,
+            )),
+        }
+    }
+
+    /// Search live Active Directory objects (OUs, containers, groups,
+    /// computers) through a saved `ad` credential. Read-only: nothing is
+    /// stored. The result is a bounded subset, not a paginated listing:
+    /// `truncated` tells whether more objects exist and the counts cover
+    /// only what was fetched. Narrow the search with base_dn, scope and
+    /// object_types instead of raising max_results.
+    #[tool(
+        name = "openvas_search_active_directory_objects",
+        annotations(title = "Search Active Directory objects", read_only_hint = true)
+    )]
+    pub async fn search_active_directory_objects(
+        &self,
+        Parameters(params): Parameters<SearchActiveDirectoryObjectsParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let body = Body::new()
+            .set("credentialId", params.credential_id)
+            .set_opt_json("scope", params.scope)
+            .set_opt("maxResults", params.max_results)
+            .set_opt(
+                "includeDisabledComputers",
+                params.include_disabled_computers,
+            )
+            .set_opt("targets", params.targets)
+            .set_opt("tasks", params.tasks)
+            .set_opt("details", params.details)
+            .set_opt("baseDn", params.base_dn)
+            .set_opt("groupDn", params.group_dn)
+            .set_opt_json("objectTypes", params.object_types)
+            .into_value();
+        match self
+            .gateway()
+            .post_json::<serde_json::Value>(&["active-directory", "object-searches"], &body)
+            .await
+        {
+            Ok(found) => json_result(&found),
+            Err(err) => Ok(gateway_tool_error(
+                "searching Active Directory objects",
+                &err,
+            )),
         }
     }
 
@@ -320,6 +425,66 @@ pub struct CreateCredentialParams {
     pub active_directory: Option<ActiveDirectoryConnector>,
 }
 
+/// Transport security of an Active Directory connector.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ActiveDirectoryTlsMode {
+    Ldaps,
+    Starttls,
+}
+
+/// Search depth below the base DN.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ActiveDirectorySearchScope {
+    Base,
+    Onelevel,
+    Subtree,
+}
+
+/// Directory object kinds a search can select.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ActiveDirectoryObjectType {
+    Ou,
+    Container,
+    Computer,
+    Group,
+}
+
+/// Arguments for `openvas_verify_active_directory_connector`.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct VerifyActiveDirectoryConnectorParams {
+    /// Connector settings to verify (host, bind_dn, base_dn, bind_password
+    /// and tls_mode are required; clear_port is not accepted)
+    pub active_directory: ActiveDirectoryConnector,
+}
+
+/// Arguments for `openvas_search_active_directory_objects`.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SearchActiveDirectoryObjectsParams {
+    /// UUID of the saved `ad` credential to search with
+    pub credential_id: String,
+    /// Search depth (backend default: onelevel)
+    pub scope: Option<ActiveDirectorySearchScope>,
+    /// Upper bound of fetched objects (1-1000)
+    pub max_results: Option<u16>,
+    /// Include disabled computer accounts (backend default: true)
+    pub include_disabled_computers: Option<bool>,
+    /// Expand the scan targets that reference each object
+    pub targets: Option<bool>,
+    /// Expand the tasks of those targets (requires targets=true)
+    pub tasks: Option<bool>,
+    /// Include detail attributes such as operating system and SPNs
+    pub details: Option<bool>,
+    /// Distinguished name to search below (default: the credential's base DN)
+    pub base_dn: Option<String>,
+    /// Select the direct members of this group (no recursive expansion)
+    pub group_dn: Option<String>,
+    /// Object kinds to return (backend default: ou, computer, group)
+    pub object_types: Option<Vec<ActiveDirectoryObjectType>>,
+}
+
 /// Active Directory connector settings of an `ad` credential.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ActiveDirectoryConnector {
@@ -336,8 +501,8 @@ pub struct ActiveDirectoryConnector {
     pub base_dn: Option<String>,
     /// Bind password (write-only, never returned)
     pub bind_password: Option<String>,
-    /// Transport security: ldaps or starttls
-    pub tls_mode: Option<String>,
+    /// Transport security
+    pub tls_mode: Option<ActiveDirectoryTlsMode>,
     /// PEM CA certificate; on update an empty string clears the stored one
     pub ca_certificate: Option<String>,
 }
@@ -351,7 +516,7 @@ impl ActiveDirectoryConnector {
             .set_opt("bindDn", self.bind_dn)
             .set_opt("baseDn", self.base_dn)
             .set_opt("bindPassword", self.bind_password)
-            .set_opt("tlsMode", self.tls_mode)
+            .set_opt_json("tlsMode", self.tls_mode)
             .set_opt("caCertificate", self.ca_certificate)
             .into_value()
     }

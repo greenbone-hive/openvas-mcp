@@ -2,11 +2,11 @@
 
 # credentials
 
-Authenticated-scan credentials and credential stores.
+Authenticated-scan credentials, credential stores and Active Directory connectors.
 
 - Toolset name: `credentials`
 - Enabled by default: yes
-- Tools: 9 (4 read-only)
+- Tools: 12 (5 read-only)
 
 ## Tools
 
@@ -86,6 +86,25 @@ List credentials usable for authenticated scans (metadata only, no secrets).
 | `page` | integer | no | Page number, 1-indexed (default 1) (min 0) |
 | `per_page` | integer | no | Items per page, 1-1000 (default 25) (min 0) |
 
+### `openvas_search_active_directory_objects`
+
+**Search Active Directory objects** · read-only
+
+Search live Active Directory objects (OUs, containers, groups, computers) through a saved `ad` credential. Read-only: nothing is stored. The result is a bounded subset, not a paginated listing: `truncated` tells whether more objects exist and the counts cover only what was fetched. Narrow the search with base_dn, scope and object_types instead of raising max_results.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `base_dn` | string | no | Distinguished name to search below (default: the credential's base DN) |
+| `credential_id` | string | yes | UUID of the saved `ad` credential to search with |
+| `details` | boolean | no | Include detail attributes such as operating system and SPNs |
+| `group_dn` | string | no | Select the direct members of this group (no recursive expansion) |
+| `include_disabled_computers` | boolean | no | Include disabled computer accounts (backend default: true) |
+| `max_results` | integer | no | Upper bound of fetched objects (1-1000) (min 0, max 65535) |
+| `object_types` | array<string (`ou`, `container`, `computer`, `group`)> | no | Object kinds to return (backend default: ou, computer, group) |
+| `scope` | string (`base`, `onelevel`, `subtree`) \| any | no | Search depth (backend default: onelevel) |
+| `targets` | boolean | no | Expand the scan targets that reference each object |
+| `tasks` | boolean | no | Expand the tasks of those targets (requires targets=true) |
+
 ### `openvas_update_credential`
 
 **Update credential** · destructive
@@ -125,6 +144,26 @@ Update a credential store's connection settings. Idempotent (PUT): omitted field
 | `path` | string | no | Store path |
 | `port` | integer | no | Store port (0-65535) (min 0, max 65535) |
 | `preferences` | array<object> | no | Write-only preferences (e.g. tokens) for the store backend Each item: `name` (string, required): Preference name; `value` (string, required): Preference value (write-only, never returned). |
+
+### `openvas_verify_active_directory_connector`
+
+**Verify Active Directory connector** · mutating
+
+Ask gvmd to verify Active Directory connector settings before saving them as a credential. Nothing is stored.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `active_directory` | object | yes | Connector settings to verify (host, bind_dn, base_dn, bind_password and tls_mode are required; clear_port is not accepted) Each item: `base_dn` (string, optional): Base distinguished name searched for objects; `bind_dn` (string, optional): Distinguished name the connector binds as; `bind_password` (string, optional): Bind password (write-only, never returned); `ca_certificate` (string, optional): PEM CA certificate; on update an empty string clears the stored one; `clear_port` (boolean, optional): Update only: reset the port to the backend default (not together with port); `host` (string, optional): Directory server host name or address; `port` (integer, optional): Directory server port (1-65535); omit for the backend default; `tls_mode` (string (`ldaps`, `starttls`) \| any, optional): Transport security. |
+
+### `openvas_verify_active_directory_credential`
+
+**Verify Active Directory credential** · mutating
+
+Ask gvmd to verify a saved Active Directory (`ad`) credential by binding to its directory server. Nothing is stored or changed.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Resource UUID |
 
 ### `openvas_verify_credential_store`
 

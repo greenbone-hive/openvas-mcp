@@ -25,6 +25,8 @@ const AGENT_ROW_KEYS: &[&str] = &[
     "name",
     "status",
     "version",
+    "operatingSystem",
+    "architecture",
     "authorized",
     "updateToLatest",
     "lastContactTime",
@@ -50,7 +52,8 @@ pub struct UpdateAgentParams {
     pub update_to_latest: Option<bool>,
     pub comment: Option<String>,
     /// Agent configuration update object (agentControl.retry,
-    /// agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate.
+    /// agentScriptExecutor, heartbeat, fileSearch.excludedPaths), as in the
+    /// gateway's AgentConfigUpdate.
     /// agentScriptExecutor.schedulerCronTime entries are cron strings or
     /// {cron, maxDelaySeconds} objects; responses always use the object form
     pub config: Option<serde_json::Value>,
@@ -65,6 +68,9 @@ pub struct AgentSupportBundleParams {
     pub days: Option<u32>,
     /// Request backend encryption of the bundle (omit for the default)
     pub encryption: Option<bool>,
+    /// Request backend anonymization of the bundle (omit for the default).
+    /// Anonymization does not guarantee the bundle is safe to share
+    pub anonymized: Option<bool>,
 }
 
 /// Arguments for `openvas_update_agent_control_scan_config`.
@@ -235,6 +241,9 @@ impl GvmMcpServer {
         }
         if let Some(encryption) = params.encryption {
             query.push(("encryption", encryption.to_string()));
+        }
+        if let Some(anonymized) = params.anonymized {
+            query.push(("anonymized", anonymized.to_string()));
         }
         match self
             .gateway()

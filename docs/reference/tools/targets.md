@@ -72,6 +72,7 @@ Create a scan target from host entries. Not idempotent: repeating the call creat
 | `reverse_lookup_unify` | boolean | no | Deduplicate hosts that reverse-resolve to the same name |
 | `smb_credential_id` | string | no | SMB credential UUID for authenticated scans |
 | `snmp_credential_id` | string | no | SNMP credential UUID for authenticated scans |
+| `source` | string (`manual`, `active_directory`) \| any | no | Provenance of the target (default: manual) |
 | `ssh_credential_id` | string | no | SSH credential UUID for authenticated scans |
 
 ### `openvas_create_web_application_target`
@@ -226,6 +227,7 @@ Update a scan target. Idempotent (PUT): omitted fields stay unchanged; fails wit
 | `reverse_lookup_unify` | boolean | no |  |
 | `smb_credential_id` | string | no |  |
 | `snmp_credential_id` | string | no |  |
+| `source` | string (`manual`, `active_directory`) \| any | no | Provenance of the target (omit to keep the stored value) |
 | `ssh_credential_id` | string | no |  |
 
 ### `openvas_update_web_application_target`
@@ -238,7 +240,7 @@ Update a web application target. Idempotent (PUT): omitted fields stay unchanged
 | --- | --- | --- | --- |
 | `comment` | string | no |  |
 | `credential_id` | string | no |  |
-| `exclude_urls` | array<string> | no |  |
+| `exclude_urls` | array<string> | no | Replacement excluded URLs. Omit to keep the current exclusions; an empty list is rejected by the gateway |
 | `id` | string | yes | UUID of the web application target to update |
 | `name` | string | no |  |
 | `urls` | array<string> | no | Replacement start URLs (at least one) |

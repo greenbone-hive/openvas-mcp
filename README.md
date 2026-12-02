@@ -123,7 +123,7 @@ secrets from debug output and caps downloaded artifacts at 3 MB. Details in
 
 ## Toolsets
 
-194 tools in 25 toolsets. `default` is every toolset except `identity`, which
+197 tools in 25 toolsets. `default` is every toolset except `identity`, which
 is always opt-in; `GVM_READ_ONLY` removes every mutating tool from the listing.
 
 ```bash
@@ -135,10 +135,10 @@ gvm-mcp --read-only                         # reads only
 
 | Selection                      | Tools |
 |--------------------------------|------:|
-| `default`                      | 171   |
-| `default`, read-only           | 89    |
-| `default,identity`             | 194   |
-| `default,identity`, read-only  | 99    |
+| `default`                      | 174   |
+| `default`, read-only           | 90    |
+| `default,identity`             | 197   |
+| `default,identity`, read-only  | 100   |
 
 List tools return summarized rows with pagination; `get` tools return the
 gateway's full JSON. The toolset reference, the definition of a mutating tool
@@ -154,8 +154,8 @@ cargo fmt --all && cargo clippy --all-targets --all-features -- -D warnings
 python3 scripts/gateway_sync_check.py --spec ../rust-gvm-api/spec/rest-api --write-doc
 ```
 
-The tool surface mirrors the gateway's `spec/rest-api`: 195 of the contract's
-199 operations map to exactly one tool each, and the drift check above fails
+The tool surface mirrors the gateway's `spec/rest-api`: 198 of the contract's
+203 operations map to exactly one tool each, and the drift check above fails
 on any missing, stale or broken mapping. CI runs the same gate plus the drift
 check against the gateway's `main` branch. A live end-to-end suite, gated
 behind `#[ignore]`, exercises every endpoint against a real gateway and gvmd;
@@ -180,7 +180,7 @@ The full documentation is published at
 - [docs/usage.md](docs/usage.md): prompt-driven workflows for scans,
   audits, scan-configuration tuning, report exports and housekeeping
 - [docs/reference/tools/](docs/reference/tools/index.md): the generated
-  reference of all 194 tools and their parameters
+  reference of all 197 tools and their parameters
 - [docs/troubleshooting.md](docs/troubleshooting.md) and
   [docs/faq.md](docs/faq.md)
 - [docs/development.md](docs/development.md): module layout, adding a tool,
