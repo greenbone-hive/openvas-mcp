@@ -57,13 +57,14 @@ fn create_request_enums_match_the_closed_gateway_contract() {
     assert_eq!(
         enum_values::<CredentialType>(),
         vec![
+            json!("ad"),
             json!("cc"),
             json!("pw"),
+            json!("smime"),
             json!("snmp"),
             json!("snmpv3"),
             json!("up"),
             json!("usk"),
-            json!("cs_cc"),
             json!("cs_pw"),
             json!("cs_pgp"),
             json!("cs_smime"),

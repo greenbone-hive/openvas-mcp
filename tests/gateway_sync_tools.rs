@@ -20,7 +20,8 @@ use gvm_mcp::mcp::tools::common::{
 };
 use gvm_mcp::mcp::tools::compliance::{CreatePolicyParams, UpdatePolicyParams};
 use gvm_mcp::mcp::tools::credentials::{
-    CreateCredentialParams, CredentialStorePreference, CredentialType, UpdateCredentialStoreParams,
+    CreateCredentialParams, CredentialStorePreference, CredentialType, UpdateCredentialParams,
+    UpdateCredentialStoreParams,
 };
 use gvm_mcp::mcp::tools::feeds::ListFeedsParams;
 use gvm_mcp::mcp::tools::filters::{CreateFilterParams, UpdateFilterParams};
@@ -769,10 +770,61 @@ async fn store_backed_credential_sends_store_fields() {
             credential_store_id: Some("store-1".into()),
             vault_id: Some("kv/ssh".into()),
             host_identifier: Some("web01".into()),
+            active_directory: None,
         }))
         .await
         .unwrap();
     assert_eq!(assert_ok(&result)["id"], "new-id");
+}
+
+#[tokio::test]
+async fn active_directory_credentials_send_the_connector_object() {
+    let (server, mcp) = server().await;
+    Mock::given(method("POST"))
+        .and(path("/gvm/public/v1/credentials"))
+        .and(body_json(serde_json::json!({
+            "name": "corp-ad", "type": "ad",
+            "activeDirectory": {
+                "host": "dc01.corp.example", "port": 636,
+                "bindDn": "CN=scanner,OU=Service,DC=corp,DC=example",
+                "baseDn": "DC=corp,DC=example", "bindPassword": "bind-secret",
+                "tlsMode": "ldaps"
+            }
+        })))
+        .respond_with(created())
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path("/gvm/public/v1/credentials/x-1"))
+        .and(body_json(serde_json::json!({
+            "activeDirectory": {"clearPort": true, "tlsMode": "starttls", "caCertificate": ""}
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "x-1"})))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let created: CreateCredentialParams = serde_json::from_value(serde_json::json!({
+        "name": "corp-ad", "type": "ad",
+        "active_directory": {
+            "host": "dc01.corp.example", "port": 636,
+            "bind_dn": "CN=scanner,OU=Service,DC=corp,DC=example",
+            "base_dn": "DC=corp,DC=example", "bind_password": "bind-secret",
+            "tls_mode": "ldaps"
+        }
+    }))
+    .unwrap();
+    let result = mcp.create_credential(Parameters(created)).await.unwrap();
+    assert_eq!(assert_ok(&result)["id"], "new-id");
+
+    let updated: UpdateCredentialParams = serde_json::from_value(serde_json::json!({
+        "id": "x-1",
+        "active_directory": {"clear_port": true, "tls_mode": "starttls", "ca_certificate": ""}
+    }))
+    .unwrap();
+    let result = mcp.update_credential(Parameters(updated)).await.unwrap();
+    assert_eq!(assert_ok(&result)["id"], "x-1");
 }
 
 #[tokio::test]
@@ -1912,8 +1964,8 @@ async fn agent_routes_match_spec() {
         .and(query_param("trash", "false"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(list_body(serde_json::json!({
-                "id": "grp-1", "name": "edge", "schedulerCronTime": "0 * * * *", "agents": [],
-                "inUse": false, "writable": true
+                "id": "grp-1", "name": "edge", "schedulerCronTime": "0 * * * *",
+                "maxDelaySeconds": 900, "agents": [], "inUse": false, "writable": true
             }))),
         )
         .expect(1)
@@ -1928,7 +1980,8 @@ async fn agent_routes_match_spec() {
     Mock::given(method("POST"))
         .and(path("/gvm/public/v1/agent-groups"))
         .and(body_json(serde_json::json!({
-            "name": "edge", "schedulerCronTime": "0 * * * *", "agentIds": ["ag-1"]
+            "name": "edge", "schedulerCronTime": "0 * * * *", "maxDelaySeconds": 900,
+            "agentIds": ["ag-1"]
         })))
         .respond_with(created())
         .expect(1)
@@ -2035,6 +2088,7 @@ async fn agent_routes_match_spec() {
         .unwrap(),
     );
     assert_eq!(groups["agentGroups"][0]["schedulerCronTime"], "0 * * * *");
+    assert_eq!(groups["agentGroups"][0]["maxDelaySeconds"], 900);
     assert_eq!(
         assert_ok(
             &mcp.get_agent_group(Parameters(GetByIdParams { id: "grp-1".into() }))
@@ -2048,6 +2102,7 @@ async fn agent_routes_match_spec() {
             &mcp.create_agent_group(Parameters(CreateAgentGroupParams {
                 name: "edge".into(),
                 scheduler_cron_time: "0 * * * *".into(),
+                max_delay_seconds: Some(900),
                 comment: None,
                 agent_ids: Some(vec!["ag-1".into()]),
             }))
@@ -2061,6 +2116,7 @@ async fn agent_routes_match_spec() {
             &mcp.update_agent_group(Parameters(UpdateAgentGroupParams {
                 id: "grp-1".into(),
                 scheduler_cron_time: "0 2 * * *".into(),
+                max_delay_seconds: None,
                 name: None,
                 comment: Some("nightly".into()),
                 agent_ids: None,

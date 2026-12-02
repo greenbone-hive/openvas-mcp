@@ -147,8 +147,8 @@ impl GvmMcpServer {
     }
 
     /// Create a credential for authenticated scans. `type` selects the
-    /// kind (up, usk, cc, pw, snmp, snmpv3, or a store-backed cs_* type).
-    /// Not idempotent.
+    /// kind (up, usk, cc, pw, smime, snmp, snmpv3, ad, or a store-backed
+    /// cs_* type). Not idempotent.
     #[tool(
         name = "openvas_create_credential",
         annotations(
@@ -175,7 +175,13 @@ impl GvmMcpServer {
             .set_opt("privacyPassword", params.privacy_password)
             .set_opt("credentialStoreId", params.credential_store_id)
             .set_opt("vaultId", params.vault_id)
-            .set_opt("hostIdentifier", params.host_identifier);
+            .set_opt("hostIdentifier", params.host_identifier)
+            .set_opt(
+                "activeDirectory",
+                params
+                    .active_directory
+                    .map(ActiveDirectoryConnector::into_value),
+            );
         create_resource(
             self.gateway(),
             "credentials",
@@ -212,7 +218,13 @@ impl GvmMcpServer {
             .set_opt("privacyPassword", params.privacy_password)
             .set_opt("credentialStoreId", params.credential_store_id)
             .set_opt("vaultId", params.vault_id)
-            .set_opt("hostIdentifier", params.host_identifier);
+            .set_opt("hostIdentifier", params.host_identifier)
+            .set_opt(
+                "activeDirectory",
+                params
+                    .active_directory
+                    .map(ActiveDirectoryConnector::into_value),
+            );
         update_resource(
             self.gateway(),
             &["credentials", &params.id],
@@ -250,13 +262,14 @@ impl GvmMcpServer {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CredentialType {
+    Ad,
     Cc,
     Pw,
+    Smime,
     Snmp,
     Snmpv3,
     Up,
     Usk,
-    CsCc,
     CsPw,
     CsPgp,
     CsSmime,
@@ -271,9 +284,9 @@ pub struct CreateCredentialParams {
     /// Credential name
     pub name: String,
     /// Credential kind: up (username+password), usk (username+SSH key),
-    /// cc (client certificate), pw (password only), snmp (v1/v2c), snmpv3,
-    /// or store-backed cs_up, cs_usk, cs_cc, cs_pw, cs_pgp, cs_smime,
-    /// cs_snmp
+    /// cc (client certificate), pw (password only), smime (S/MIME
+    /// certificate), snmp (v1/v2c), snmpv3, ad (Active Directory connector),
+    /// or store-backed cs_up, cs_usk, cs_pw, cs_pgp, cs_smime, cs_snmp
     #[serde(rename = "type")]
     pub credential_type: CredentialType,
     /// Optional comment
@@ -284,23 +297,64 @@ pub struct CreateCredentialParams {
     pub password: Option<String>,
     /// PEM private key (usk)
     pub private_key: Option<String>,
-    /// PEM certificate (cc)
+    /// PEM certificate (cc, smime)
     pub certificate: Option<String>,
     /// SNMP community string (snmp)
     pub community: Option<String>,
-    /// SNMPv3 auth algorithm: md5 or sha1
+    /// SNMP auth algorithm: md5 or sha1 (snmpv3; required for cs_snmp)
     pub auth_algorithm: Option<String>,
-    /// SNMPv3 privacy algorithm: aes or des
+    /// SNMP privacy algorithm: aes or des (snmpv3, cs_snmp)
     pub privacy_algorithm: Option<String>,
     /// SNMPv3 privacy password
     pub privacy_password: Option<String>,
     /// Credential store identifier (cs_* types; see
     /// openvas_list_credential_stores)
     pub credential_store_id: Option<String>,
-    /// Write-only external vault identifier (cs_* types)
+    /// Write-only external vault identifier (required for cs_* types)
     pub vault_id: Option<String>,
-    /// Write-only external host identifier (cs_* types)
+    /// Write-only external host identifier (required for cs_* types)
     pub host_identifier: Option<String>,
+    /// Active Directory connector (required for, and only valid with, the ad
+    /// type; host, bind_dn, base_dn, bind_password and tls_mode are required
+    /// and no other credential value may be set)
+    pub active_directory: Option<ActiveDirectoryConnector>,
+}
+
+/// Active Directory connector settings of an `ad` credential.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct ActiveDirectoryConnector {
+    /// Directory server host name or address
+    pub host: Option<String>,
+    /// Directory server port (1-65535); omit for the backend default
+    pub port: Option<u16>,
+    /// Update only: reset the port to the backend default (not together
+    /// with port)
+    pub clear_port: Option<bool>,
+    /// Distinguished name the connector binds as
+    pub bind_dn: Option<String>,
+    /// Base distinguished name searched for objects
+    pub base_dn: Option<String>,
+    /// Bind password (write-only, never returned)
+    pub bind_password: Option<String>,
+    /// Transport security: ldaps or starttls
+    pub tls_mode: Option<String>,
+    /// PEM CA certificate; on update an empty string clears the stored one
+    pub ca_certificate: Option<String>,
+}
+
+impl ActiveDirectoryConnector {
+    pub(crate) fn into_value(self) -> serde_json::Value {
+        Body::new()
+            .set_opt("host", self.host)
+            .set_opt("port", self.port)
+            .set_opt("clearPort", self.clear_port)
+            .set_opt("bindDn", self.bind_dn)
+            .set_opt("baseDn", self.base_dn)
+            .set_opt("bindPassword", self.bind_password)
+            .set_opt("tlsMode", self.tls_mode)
+            .set_opt("caCertificate", self.ca_certificate)
+            .into_value()
+    }
 }
 
 /// Arguments for `openvas_update_credential`.
@@ -323,6 +377,9 @@ pub struct UpdateCredentialParams {
     pub credential_store_id: Option<String>,
     pub vault_id: Option<String>,
     pub host_identifier: Option<String>,
+    /// Active Directory connector changes (ad credentials only); omitted
+    /// fields stay unchanged
+    pub active_directory: Option<ActiveDirectoryConnector>,
 }
 
 /// One write-only credential-store preference.

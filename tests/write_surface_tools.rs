@@ -197,6 +197,7 @@ async fn create_credential_maps_type_key() {
             credential_store_id: None,
             vault_id: None,
             host_identifier: None,
+            active_directory: None,
         }))
         .await
         .unwrap();

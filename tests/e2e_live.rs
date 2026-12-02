@@ -942,6 +942,7 @@ async fn e2e_02_resource_lifecycles() {
             credential_store_id: None,
             vault_id: None,
             host_identifier: None,
+            active_directory: None,
         }))
         .await
         .unwrap(),
@@ -968,6 +969,7 @@ async fn e2e_02_resource_lifecycles() {
             credential_store_id: None,
             vault_id: None,
             host_identifier: None,
+            active_directory: None,
         }))
         .await
         .unwrap(),
@@ -1664,6 +1666,7 @@ async fn e2e_02_resource_lifecycles() {
         &mcp.create_agent_group(Parameters(CreateAgentGroupParams {
             name: unique("agent-group"),
             scheduler_cron_time: "0 2 * * *".into(),
+            max_delay_seconds: None,
             comment: None,
             agent_ids: None,
         }))

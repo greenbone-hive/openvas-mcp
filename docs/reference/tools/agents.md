@@ -30,6 +30,7 @@ Create an agent group. Not idempotent.
 | --- | --- | --- | --- |
 | `agent_ids` | array<string> | no | UUIDs of member agents |
 | `comment` | string | no |  |
+| `max_delay_seconds` | integer | no | Upper bound, in seconds, of the random delay added to each scheduled run (0-2147483647) (min 0) |
 | `name` | string | yes | Group name |
 | `scheduler_cron_time` | string | yes | Scheduler cron expression for the group |
 
@@ -143,7 +144,7 @@ Authorize, update or reconfigure an agent. Idempotent (PUT).
 | --- | --- | --- | --- |
 | `authorized` | boolean | no | Authorize (true) or revoke (false) the agent |
 | `comment` | string | no |  |
-| `config` | any | no | Agent configuration update object (agentControl.retry, agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate |
+| `config` | any | no | Agent configuration update object (agentControl.retry, agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate. agentScriptExecutor.schedulerCronTime entries are cron strings or {cron, maxDelaySeconds} objects; responses always use the object form |
 | `id` | string | yes | Agent UUID |
 | `update_to_latest` | boolean | no | Request an update to the latest agent version |
 
@@ -167,8 +168,9 @@ Update an agent group. Idempotent (PUT); the scheduler cron time is always requi
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `agent_ids` | array<string> | no | Replacement member agent UUIDs |
+| `agent_ids` | array<string> | no | Replacement member agent UUIDs. Omit to keep the current members; an empty list is rejected by the gateway |
 | `comment` | string | no |  |
 | `id` | string | yes | Group UUID |
+| `max_delay_seconds` | integer | no | Upper bound, in seconds, of the random delay added to each scheduled run (0-2147483647) (min 0) |
 | `name` | string | no |  |
 | `scheduler_cron_time` | string | yes | Scheduler cron expression (required by the gateway on every update) |
