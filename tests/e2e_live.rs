@@ -35,12 +35,14 @@ use gvm_mcp::mcp::tools::common::{
 };
 use gvm_mcp::mcp::tools::compliance::{CreatePolicyParams, UpdatePolicyParams};
 use gvm_mcp::mcp::tools::credentials::{
-    CreateCredentialParams, CredentialType, UpdateCredentialParams,
+    CreateCredentialParams, CredentialType, SearchActiveDirectoryObjectsParams,
+    UpdateCredentialParams, VerifyActiveDirectoryConnectorParams,
 };
 use gvm_mcp::mcp::tools::feeds::ListFeedsParams;
 use gvm_mcp::mcp::tools::filters::{CreateFilterParams, UpdateFilterParams};
 use gvm_mcp::mcp::tools::identity::{
-    CreateMembershipParams, UpdateMembershipParams, UpdateUserSettingParams,
+    CreateMembershipParams, CreateUserParams, UpdateMembershipParams, UpdateUserParams,
+    UpdateUserSettingParams,
 };
 use gvm_mcp::mcp::tools::notes::{CreateNoteParams, UpdateNoteParams};
 use gvm_mcp::mcp::tools::nvts::{GetNvtParams, SearchNvtsParams};
@@ -59,7 +61,7 @@ use gvm_mcp::mcp::tools::schedules::{CreateScheduleParams, UpdateScheduleParams}
 use gvm_mcp::mcp::tools::secinfo::SecInfoIdParams;
 use gvm_mcp::mcp::tools::tags::{CreateTagParams, UpdateTagParams};
 use gvm_mcp::mcp::tools::targets::{
-    CreateOciImageTargetParams, CreateTargetParams, CreateWebApplicationTargetParams,
+    CreateOciImageTargetParams, CreateTargetParams, CreateWebApplicationTargetParams, TargetSource,
     UpdateOciImageTargetParams, UpdateTargetParams, UpdateWebApplicationTargetParams,
 };
 use gvm_mcp::mcp::tools::tasks::{CreateTaskParams, UpdateTaskParams};
@@ -314,7 +316,7 @@ async fn create_target(mcp: &GvmMcpServer, env: &Env, port_list_id: &str) -> Str
             smb_credential_id: None,
             esxi_credential_id: None,
             snmp_credential_id: None,
-            source: None,
+            source: Some(TargetSource::Manual),
         }))
         .await
         .unwrap();
@@ -883,6 +885,9 @@ async fn e2e_01_bootstrap_and_read_catalogs() {
         "openvas_list_credential_stores",
     );
 
+    // Close the pooled gateway session: the gateway caps sessions per user,
+    // and sessions left open by earlier tests would exhaust that cap.
+    mcp.shutdown().await;
     flush_matrix("Bootstrap and read catalogs");
 }
 
@@ -1019,6 +1024,75 @@ async fn e2e_02_resource_lifecycles() {
             "/credential-stores/{id}/actions/verify",
             "openvas_verify_credential_store",
             "SKIP (no credential store in this stack)",
+        );
+    }
+
+    // Active Directory: connector verification, an `ad` credential, saved
+    // verification and object search. The qualified compose gvmd has no
+    // Active Directory capability, so these record a capability skip there;
+    // the directory host is a TEST-NET address and the bind password is
+    // derived at run time.
+    let connector = serde_json::json!({
+        "host": "192.0.2.10",
+        "bind_dn": "CN=gvm-mcp-e2e,DC=example,DC=test",
+        "base_dn": "DC=example,DC=test",
+        "bind_password": unique("pw"),
+        "tls_mode": "ldaps"
+    });
+    let verify_connector: VerifyActiveDirectoryConnectorParams =
+        serde_json::from_value(serde_json::json!({ "active_directory": connector })).unwrap();
+    capability(
+        &mcp.verify_active_directory_connector(Parameters(verify_connector))
+            .await
+            .unwrap(),
+        "POST",
+        "/active-directory/credential-verifications",
+        "openvas_verify_active_directory_connector",
+    );
+    let ad_params: CreateCredentialParams = serde_json::from_value(serde_json::json!({
+        "name": unique("ad-cred"), "type": "ad", "active_directory": connector
+    }))
+    .unwrap();
+    let ad_cred = capability(
+        &mcp.create_credential(Parameters(ad_params)).await.unwrap(),
+        "POST",
+        "/credentials",
+        "openvas_create_credential",
+    )
+    .and_then(|created| created["id"].as_str().map(str::to_owned));
+    // Without a stored `ad` credential the routes are still exercised with
+    // an id that cannot exist.
+    let ad_id = ad_cred
+        .clone()
+        .unwrap_or_else(|| "11111111-1111-4111-8111-111111111111".to_owned());
+    capability(
+        &mcp.verify_active_directory_credential(Parameters(id(&ad_id)))
+            .await
+            .unwrap(),
+        "POST",
+        "/credentials/{id}/actions/verify-active-directory",
+        "openvas_verify_active_directory_credential",
+    );
+    let search: SearchActiveDirectoryObjectsParams = serde_json::from_value(serde_json::json!({
+        "credential_id": ad_id, "max_results": 5, "object_types": ["ou", "computer"]
+    }))
+    .unwrap();
+    capability(
+        &mcp.search_active_directory_objects(Parameters(search))
+            .await
+            .unwrap(),
+        "POST",
+        "/active-directory/object-searches",
+        "openvas_search_active_directory_objects",
+    );
+    if let Some(ad_cred) = ad_cred {
+        must(
+            &mcp.delete_credential(Parameters(ultimate(&ad_cred)))
+                .await
+                .unwrap(),
+            "DELETE",
+            "/credentials/{id}",
+            "openvas_delete_credential",
         );
     }
 
@@ -1668,7 +1742,7 @@ async fn e2e_02_resource_lifecycles() {
         &mcp.create_agent_group(Parameters(CreateAgentGroupParams {
             name: unique("agent-group"),
             scheduler_cron_time: "0 2 * * *".into(),
-            max_delay_seconds: None,
+            max_delay_seconds: Some(60),
             comment: None,
             agent_ids: None,
         }))
@@ -1897,6 +1971,9 @@ async fn e2e_02_resource_lifecycles() {
         "openvas_delete_port_list",
     );
 
+    // Close the pooled gateway session: the gateway caps sessions per user,
+    // and sessions left open by earlier tests would exhaust that cap.
+    mcp.shutdown().await;
     flush_matrix("Resource lifecycles (create → update → clone → delete)");
 }
 
@@ -2235,6 +2312,9 @@ async fn e2e_03_scan_lifecycle_reports_and_exports() {
         "openvas_delete_target",
     );
 
+    // Close the pooled gateway session: the gateway caps sessions per user,
+    // and sessions left open by earlier tests would exhaust that cap.
+    mcp.shutdown().await;
     flush_matrix("Scan lifecycle, report drill-downs and export jobs");
 }
 
@@ -2421,6 +2501,9 @@ async fn e2e_04_compliance_audit_lifecycle() {
         "openvas_delete_policy",
     );
 
+    // Close the pooled gateway session: the gateway caps sessions per user,
+    // and sessions left open by earlier tests would exhaust that cap.
+    mcp.shutdown().await;
     flush_matrix("Compliance audit lifecycle");
 }
 
@@ -2477,6 +2560,49 @@ async fn e2e_05_identity_admin() {
             "openvas_get_permission",
         );
     }
+
+    // User lifecycle. The password is derived at run time and the account
+    // is deleted again; user deletion has no `ultimate` variant.
+    let user = must(
+        &mcp.create_user(Parameters(CreateUserParams {
+            name: unique("user"),
+            comment: Some("created by gvm-mcp e2e".into()),
+            password: Some(unique("pw")),
+            hosts: None,
+            roles: None,
+            authentication_type: None,
+        }))
+        .await
+        .unwrap(),
+        "POST",
+        "/users",
+        "openvas_create_user",
+    )["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    must(
+        &mcp.update_user(Parameters(UpdateUserParams {
+            id: user.clone(),
+            name: None,
+            comment: Some("updated".into()),
+            password: None,
+            hosts: None,
+            roles: None,
+            authentication_type: None,
+        }))
+        .await
+        .unwrap(),
+        "PUT",
+        "/users/{id}",
+        "openvas_update_user",
+    );
+    must(
+        &mcp.delete_user(Parameters(id(&user))).await.unwrap(),
+        "DELETE",
+        "/users/{id}",
+        "openvas_delete_user",
+    );
 
     // Group lifecycle
     let group = must(
@@ -2599,6 +2725,9 @@ async fn e2e_05_identity_admin() {
         "openvas_update_user_setting",
     );
 
+    // Close the pooled gateway session: the gateway caps sessions per user,
+    // and sessions left open by earlier tests would exhaust that cap.
+    mcp.shutdown().await;
     flush_matrix("Identity administration (opt-in toolset)");
 }
 
@@ -2675,7 +2804,7 @@ async fn e2e_06_negative_paths_and_gating() {
     // Read-only gating against the live gateway: no mutating tool exposed.
     let ro = server_with(&env, &["--read-only"]);
     let names = ro.tool_names();
-    assert_eq!(names.len(), 89, "read-only surface drifted: {names:?}");
+    assert_eq!(names.len(), 90, "read-only surface drifted: {names:?}");
     assert!(
         !names
             .iter()
@@ -2689,6 +2818,10 @@ async fn e2e_06_negative_paths_and_gating() {
     );
     assert!(listed["pagination"].is_object());
 
+    // Close the pooled gateway session: the gateway caps sessions per user,
+    // and sessions left open by earlier tests would exhaust that cap.
+    ro.shutdown().await;
+    mcp.shutdown().await;
     flush_matrix("Negative paths and gating");
 }
 
@@ -2716,6 +2849,8 @@ async fn e2e_07_streamable_http_pass_through() {
     let config = Config::from_cli(cli).unwrap();
     assert!(!config.has_fallback_credentials());
     let mcp = GvmMcpServer::new(config).unwrap();
+    // A clone shares the session pool, so the test can close it at the end.
+    let pool_handle = mcp.clone();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -2800,7 +2935,7 @@ async fn e2e_07_streamable_http_pass_through() {
     let tools = payload(list.text().await.unwrap());
     assert_eq!(
         tools["result"]["tools"].as_array().unwrap().len(),
-        171,
+        174,
         "default HTTP tool surface"
     );
 
@@ -2906,5 +3041,8 @@ async fn e2e_07_streamable_http_pass_through() {
         "PASS (401 → legible tool error)",
     );
 
+    // Close the pooled gateway session: the gateway caps sessions per user,
+    // and sessions left open by earlier tests would exhaust that cap.
+    pool_handle.shutdown().await;
     flush_matrix("Streamable HTTP pass-through against the live gateway");
 }

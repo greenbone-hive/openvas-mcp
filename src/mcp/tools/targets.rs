@@ -512,7 +512,8 @@ pub struct CreateTargetParams {
     pub esxi_credential_id: Option<String>,
     /// SNMP credential UUID for authenticated scans
     pub snmp_credential_id: Option<String>,
-    /// Provenance of the target (default: manual)
+    /// Provenance of the target (default: manual). gvmd builds without
+    /// target provenance accept the value but neither store nor return it
     pub source: Option<TargetSource>,
 }
 
@@ -544,7 +545,8 @@ pub struct UpdateTargetParams {
     pub smb_credential_id: Option<String>,
     pub esxi_credential_id: Option<String>,
     pub snmp_credential_id: Option<String>,
-    /// Provenance of the target (omit to keep the stored value)
+    /// Provenance of the target (omit to keep the stored value). gvmd
+    /// builds without target provenance accept the value but ignore it
     pub source: Option<TargetSource>,
 }
 

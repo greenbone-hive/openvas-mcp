@@ -72,7 +72,7 @@ Create a scan target from host entries. Not idempotent: repeating the call creat
 | `reverse_lookup_unify` | boolean | no | Deduplicate hosts that reverse-resolve to the same name |
 | `smb_credential_id` | string | no | SMB credential UUID for authenticated scans |
 | `snmp_credential_id` | string | no | SNMP credential UUID for authenticated scans |
-| `source` | string (`manual`, `active_directory`) \| any | no | Provenance of the target (default: manual) |
+| `source` | string (`manual`, `active_directory`) \| any | no | Provenance of the target (default: manual). gvmd builds without target provenance accept the value but neither store nor return it |
 | `ssh_credential_id` | string | no | SSH credential UUID for authenticated scans |
 
 ### `openvas_create_web_application_target`
@@ -227,7 +227,7 @@ Update a scan target. Idempotent (PUT): omitted fields stay unchanged; fails wit
 | `reverse_lookup_unify` | boolean | no |  |
 | `smb_credential_id` | string | no |  |
 | `snmp_credential_id` | string | no |  |
-| `source` | string (`manual`, `active_directory`) \| any | no | Provenance of the target (omit to keep the stored value) |
+| `source` | string (`manual`, `active_directory`) \| any | no | Provenance of the target (omit to keep the stored value). gvmd builds without target provenance accept the value but ignore it |
 | `ssh_credential_id` | string | no |  |
 
 ### `openvas_update_web_application_target`
