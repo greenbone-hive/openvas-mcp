@@ -2,7 +2,7 @@
 
 # Tool reference
 
-`gvm-mcp` exposes 194 tools in 25 toolsets; 99 of them
+`gvm-mcp` exposes 197 tools in 25 toolsets; 100 of them
 are read-only. Tool and parameter names follow gvmd's own vocabulary, so
 what you know from the web interface applies here. Choose toolsets with
 `--toolsets` and drop every mutating tool with `--read-only` (see
@@ -16,7 +16,7 @@ what you know from the web interface applies here. Choose toolsets with
 | [scan-configs](scan-configs.md) | Scan configurations, NVT/family selection, preferences and generic configs | 16 | 8 | yes |
 | [scanners](scanners.md) | Scanner instances | 2 | 2 | yes |
 | [schedules](schedules.md) | Scan schedules | 5 | 2 | yes |
-| [credentials](credentials.md) | Authenticated-scan credentials and credential stores | 9 | 4 | yes |
+| [credentials](credentials.md) | Authenticated-scan credentials, credential stores and Active Directory connectors | 12 | 5 | yes |
 | [alerts](alerts.md) | Alerts and notifications | 5 | 2 | yes |
 | [port-lists](port-lists.md) | Port lists | 5 | 2 | yes |
 | [results](results.md) | Individual scan results | 2 | 2 | yes |

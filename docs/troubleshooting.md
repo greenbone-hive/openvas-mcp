@@ -31,14 +31,23 @@ not offer a way to skip certificate verification.
 
 ## "Gateway unreachable" or connection refused
 
-- Check `GVM_GATEWAY_URL`; it is the gateway origin without `/api/v1`.
+- Check `GVM_GATEWAY_URL`; it is the gateway origin without `/gvm/public/v1`.
 - The compose stack publishes the gateway on `127.0.0.1:8080` of the host.
   From a container that address is the container itself; use
   `http://host.docker.internal:8080` (with
   `--add-host=host.docker.internal:host-gateway` on Linux) or join the
   gateway's compose network and use `http://gvm-gateway:8080`.
-- `curl -fsS http://localhost:8080/ready` fails while gvmd is still starting
-  or its socket is not mounted into the gateway container.
+- `curl -fsS http://localhost:8080/gvm/ready` fails while gvmd is still
+  starting or its socket is not mounted into the gateway container.
+
+## Every tool answers "404 Not Found"
+
+The gateway is older than rust-gvm-api 0.8.0. That release moved the API from
+`/api/v1` to `/gvm/public/v1` and the probes from `/health` and `/ready` to
+`/gvm/health` and `/gvm/ready`, and it serves no aliases for the former paths.
+Upgrade the gateway, or stay on gvm-mcp 0.2.x with an older gateway. Changing
+`GVM_GATEWAY_URL` does not help: it is the origin, and the server appends the
+route prefix itself.
 
 ## Every tool answers 401
 

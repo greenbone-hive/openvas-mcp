@@ -49,7 +49,7 @@ async fn server_with_login() -> (MockServer, GvmMcpServer) {
 /// credential answers a bearer token the export then runs on.
 async fn mount_export_session(server: &MockServer, token: &str) {
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
             "sessionToken": token, "expiresIn": 300, "gmpVersion": "22.8"
@@ -78,7 +78,7 @@ async fn report_drilldown_pages_hit_nested_paths_with_filters() {
     let (server, mcp) = server_with_login().await;
     for page in ["results", "vulnerabilities", "errors", "closed-cves"] {
         Mock::given(method("GET"))
-            .and(path(format!("/api/v1/reports/rep-1/{page}")))
+            .and(path(format!("/gvm/public/v1/reports/rep-1/{page}")))
             .and(query_param("filter", "severity>7"))
             .respond_with(ResponseTemplate::new(200).set_body_json(result_list_body()))
             .expect(1)
@@ -120,7 +120,7 @@ async fn report_drilldown_pages_hit_nested_paths_with_filters() {
 async fn report_tls_certificates_summarize() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/reports/rep-1/tls-certificates"))
+        .and(path("/gvm/public/v1/reports/rep-1/tls-certificates"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{
                 "id": "tls-1", "host": "10.0.0.5", "port": 443,
@@ -154,7 +154,7 @@ async fn export_report_defaults_to_json_format() {
     let (server, mcp) = server_with_login().await;
     mount_export_session(&server, "sess-json").await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/rep-1/exports"))
+        .and(path("/gvm/public/v1/reports/rep-1/exports"))
         .and(header("authorization", bearer("sess-json").as_str()))
         .and(body_json(serde_json::json!({"format": "json"})))
         .respond_with(ResponseTemplate::new(202).set_body_json(serde_json::json!({
@@ -186,7 +186,7 @@ async fn export_report_with_gvmd_format_and_filter() {
     let (server, mcp) = server_with_login().await;
     mount_export_session(&server, "sess-pdf").await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/rep-1/exports"))
+        .and(path("/gvm/public/v1/reports/rep-1/exports"))
         .and(header("authorization", bearer("sess-pdf").as_str()))
         .and(body_json(serde_json::json!({
             "reportFormatId": "rf-pdf",
@@ -218,17 +218,17 @@ async fn export_report_with_gvmd_format_and_filter() {
 async fn job_poll_and_cancel() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1"))
+        .and(path("/gvm/public/v1/jobs/job-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "job-1", "kind": "report_export", "status": "succeeded",
             "createdAt": "2026-08-13T10:00:00Z",
-            "resultLocation": "/api/v1/jobs/job-1/result",
+            "resultLocation": "/gvm/public/v1/jobs/job-1/result",
             "result": {"contentType": "application/pdf", "filename": "report.pdf", "size": 12345}
         })))
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/jobs/job-2"))
+        .and(path("/gvm/public/v1/jobs/job-2"))
         .respond_with(ResponseTemplate::new(202))
         .mount(&server)
         .await;
@@ -250,7 +250,7 @@ async fn job_poll_and_cancel() {
 async fn download_json_result_is_returned_inline() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1/result"))
+        .and(path("/gvm/public/v1/jobs/job-1/result"))
         .respond_with(ResponseTemplate::new(200).set_body_raw(
             serde_json::json!({"report": {"id": "rep-1"}, "results": []}).to_string(),
             "application/json",
@@ -269,7 +269,7 @@ async fn download_json_result_is_returned_inline() {
 async fn download_binary_result_is_base64_enveloped() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1/result"))
+        .and(path("/gvm/public/v1/jobs/job-1/result"))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_raw(b"%PDF-1.7 fake".to_vec(), "application/pdf")
@@ -297,7 +297,7 @@ async fn oversized_binary_result_is_refused_legibly() {
     let (server, mcp) = server_with_login().await;
     let big = vec![0u8; 3 * 1024 * 1024 + 1];
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1/result"))
+        .and(path("/gvm/public/v1/jobs/job-1/result"))
         .respond_with(ResponseTemplate::new(200).set_body_raw(big, "application/pdf"))
         .mount(&server)
         .await;
@@ -314,7 +314,7 @@ async fn oversized_binary_result_is_refused_legibly() {
 async fn pending_job_result_conflict_is_legible() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1/result"))
+        .and(path("/gvm/public/v1/jobs/job-1/result"))
         .respond_with(problem_response(
             409,
             "job_not_complete",
@@ -345,7 +345,7 @@ async fn export_session_serves_poll_and_download_then_closes() {
     let (server, mcp) = server_with_login().await;
     mount_export_session(&server, "sess-1").await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/rep-1/exports"))
+        .and(path("/gvm/public/v1/reports/rep-1/exports"))
         .and(header("authorization", "Bearer sess-1"))
         .respond_with(ResponseTemplate::new(202).set_body_json(queued_job("job-1")))
         .expect(1)
@@ -354,7 +354,7 @@ async fn export_session_serves_poll_and_download_then_closes() {
     // Poll and download must ride on the job's session, not on the Basic
     // identity (which would open and immediately tear down a new session).
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1"))
+        .and(path("/gvm/public/v1/jobs/job-1"))
         .and(header("authorization", "Bearer sess-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "job-1", "kind": "report_export", "status": "succeeded",
@@ -364,7 +364,7 @@ async fn export_session_serves_poll_and_download_then_closes() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1/result"))
+        .and(path("/gvm/public/v1/jobs/job-1/result"))
         .and(header("authorization", "Bearer sess-1"))
         .respond_with(ResponseTemplate::new(200).set_body_raw(
             serde_json::json!({"report": {"id": "rep-1"}, "results": []}).to_string(),
@@ -375,7 +375,7 @@ async fn export_session_serves_poll_and_download_then_closes() {
         .await;
     // The session is closed exactly once, after the download.
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", "Bearer sess-1"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -413,20 +413,20 @@ async fn cancelling_a_tracked_job_closes_its_session() {
     let (server, mcp) = server_with_login().await;
     mount_export_session(&server, "sess-2").await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/rep-1/exports"))
+        .and(path("/gvm/public/v1/reports/rep-1/exports"))
         .and(header("authorization", "Bearer sess-2"))
         .respond_with(ResponseTemplate::new(202).set_body_json(queued_job("job-2")))
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/jobs/job-2"))
+        .and(path("/gvm/public/v1/jobs/job-2"))
         .and(header("authorization", "Bearer sess-2"))
         .respond_with(ResponseTemplate::new(202))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", "Bearer sess-2"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -455,13 +455,13 @@ async fn terminal_failed_job_closes_its_session() {
     let (server, mcp) = server_with_login().await;
     mount_export_session(&server, "sess-3").await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/rep-1/exports"))
+        .and(path("/gvm/public/v1/reports/rep-1/exports"))
         .and(header("authorization", "Bearer sess-3"))
         .respond_with(ResponseTemplate::new(202).set_body_json(queued_job("job-3")))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-3"))
+        .and(path("/gvm/public/v1/jobs/job-3"))
         .and(header("authorization", "Bearer sess-3"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "job-3", "kind": "report_export", "status": "failed",
@@ -471,7 +471,7 @@ async fn terminal_failed_job_closes_its_session() {
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", "Bearer sess-3"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -500,12 +500,12 @@ async fn export_failure_closes_the_fresh_session() {
     let (server, mcp) = server_with_login().await;
     mount_export_session(&server, "sess-4").await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/missing/exports"))
+        .and(path("/gvm/public/v1/reports/missing/exports"))
         .respond_with(problem_response(404, "not_found", "Report Not Found"))
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .and(header("authorization", "Bearer sess-4"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -532,20 +532,20 @@ async fn forwarded_bearer_callers_use_their_own_session() {
     let (server, mcp) = server_with_login().await;
     // No session is ever created for a Bearer caller.
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(ResponseTemplate::new(500))
         .expect(0)
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/rep-1/exports"))
+        .and(path("/gvm/public/v1/reports/rep-1/exports"))
         .and(header("authorization", "Bearer caller-token"))
         .respond_with(ResponseTemplate::new(202).set_body_json(queued_job("job-5")))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-5"))
+        .and(path("/gvm/public/v1/jobs/job-5"))
         .and(header("authorization", "Bearer caller-token"))
         .respond_with(ResponseTemplate::new(200).set_body_json(queued_job("job-5")))
         .expect(1)
@@ -579,7 +579,7 @@ async fn another_identity_cannot_borrow_a_tracked_export_session() {
     let (server, mcp) = server_with_login().await;
     mount_export_session(&server, "sess-6").await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/reports/rep-1/exports"))
+        .and(path("/gvm/public/v1/reports/rep-1/exports"))
         .and(header("authorization", "Bearer sess-6"))
         .respond_with(ResponseTemplate::new(202).set_body_json(queued_job("job-6")))
         .mount(&server)
@@ -587,14 +587,14 @@ async fn another_identity_cannot_borrow_a_tracked_export_session() {
     // A different caller polling the same job id must present their own
     // identity; the gateway (not this server) decides what they may see.
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-6"))
+        .and(path("/gvm/public/v1/jobs/job-6"))
         .and(header("authorization", "Basic b3RoZXI6b3RoZXI="))
         .respond_with(problem_response(404, "not_found", "Job Not Found"))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-6"))
+        .and(path("/gvm/public/v1/jobs/job-6"))
         .and(header("authorization", "Bearer sess-6"))
         .respond_with(ResponseTemplate::new(500))
         .expect(0)
@@ -627,14 +627,14 @@ async fn untracked_job_ids_pass_through_with_the_caller_identity() {
     // the tools fall back to plain pass-through with the current identity.
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-7"))
+        .and(path("/gvm/public/v1/jobs/job-7"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(ResponseTemplate::new(200).set_body_json(queued_job("job-7")))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(ResponseTemplate::new(204))
         .expect(0)
         .mount(&server)

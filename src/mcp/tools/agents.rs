@@ -25,12 +25,21 @@ const AGENT_ROW_KEYS: &[&str] = &[
     "name",
     "status",
     "version",
+    "operatingSystem",
+    "architecture",
     "authorized",
     "updateToLatest",
     "lastContactTime",
     "scanner",
 ];
-const GROUP_ROW_KEYS: &[&str] = &["id", "name", "schedulerCronTime", "agents", "inUse"];
+const GROUP_ROW_KEYS: &[&str] = &[
+    "id",
+    "name",
+    "schedulerCronTime",
+    "maxDelaySeconds",
+    "agents",
+    "inUse",
+];
 
 /// Arguments for `openvas_update_agent`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -43,7 +52,9 @@ pub struct UpdateAgentParams {
     pub update_to_latest: Option<bool>,
     pub comment: Option<String>,
     /// Agent configuration update object (agentControl.retry,
-    /// agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate
+    /// agentScriptExecutor, heartbeat), as in the gateway's AgentConfigUpdate.
+    /// agentScriptExecutor.schedulerCronTime entries are cron strings or
+    /// {cron, maxDelaySeconds} objects; responses always use the object form
     pub config: Option<serde_json::Value>,
 }
 
@@ -56,6 +67,9 @@ pub struct AgentSupportBundleParams {
     pub days: Option<u32>,
     /// Request backend encryption of the bundle (omit for the default)
     pub encryption: Option<bool>,
+    /// Request backend anonymization of the bundle (omit for the default).
+    /// Anonymization does not guarantee the bundle is safe to share
+    pub anonymized: Option<bool>,
 }
 
 /// Arguments for `openvas_update_agent_control_scan_config`.
@@ -87,6 +101,9 @@ pub struct CreateAgentGroupParams {
     pub name: String,
     /// Scheduler cron expression for the group
     pub scheduler_cron_time: String,
+    /// Upper bound, in seconds, of the random delay added to each scheduled
+    /// run (0-2147483647)
+    pub max_delay_seconds: Option<u32>,
     pub comment: Option<String>,
     /// UUIDs of member agents
     pub agent_ids: Option<Vec<String>>,
@@ -99,9 +116,13 @@ pub struct UpdateAgentGroupParams {
     pub id: String,
     /// Scheduler cron expression (required by the gateway on every update)
     pub scheduler_cron_time: String,
+    /// Upper bound, in seconds, of the random delay added to each scheduled
+    /// run (0-2147483647)
+    pub max_delay_seconds: Option<u32>,
     pub name: Option<String>,
     pub comment: Option<String>,
-    /// Replacement member agent UUIDs
+    /// Replacement member agent UUIDs. Omit to keep the current members; an
+    /// empty list is rejected by the gateway
     pub agent_ids: Option<Vec<String>>,
 }
 
@@ -219,6 +240,9 @@ impl GvmMcpServer {
         }
         if let Some(encryption) = params.encryption {
             query.push(("encryption", encryption.to_string()));
+        }
+        if let Some(anonymized) = params.anonymized {
+            query.push(("anonymized", anonymized.to_string()));
         }
         match self
             .gateway()
@@ -347,6 +371,7 @@ impl GvmMcpServer {
         let body = Body::new()
             .set("name", params.name)
             .set("schedulerCronTime", params.scheduler_cron_time)
+            .set_opt("maxDelaySeconds", params.max_delay_seconds)
             .set_opt("comment", params.comment)
             .set_opt("agentIds", params.agent_ids);
         create_resource(
@@ -374,6 +399,7 @@ impl GvmMcpServer {
     ) -> Result<CallToolResult, McpError> {
         let body = Body::new()
             .set("schedulerCronTime", params.scheduler_cron_time)
+            .set_opt("maxDelaySeconds", params.max_delay_seconds)
             .set_opt("name", params.name)
             .set_opt("comment", params.comment)
             .set_opt("agentIds", params.agent_ids);

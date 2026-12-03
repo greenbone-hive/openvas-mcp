@@ -13,8 +13,8 @@ use crate::mcp::server::GvmMcpServer;
 
 use super::common::{
     Body, DeleteParams, FilterParams, GetByIdParams, ListParams, create_resource, delete_resource,
-    deserialize_optional_non_null, get_passthrough, list_summarized, list_summarized_query,
-    update_resource,
+    delete_resource_plain, deserialize_optional_non_null, get_passthrough, list_summarized,
+    list_summarized_query, update_resource,
 };
 
 const USER_ROW_KEYS: &[&str] = &["id", "name", "roles", "groups", "hostsAllow", "inUse"];
@@ -218,17 +218,18 @@ impl GvmMcpServer {
         .await
     }
 
-    /// Delete a user account (to the trashcan by default; `ultimate`
-    /// deletes permanently).
+    /// Delete a user account. Unlike other delete tools there is no
+    /// `ultimate` option: gvmd offers no caller-selectable permanence mode
+    /// for users, so treat the deletion as permanent.
     #[tool(
         name = "openvas_delete_user",
         annotations(title = "Delete user", read_only_hint = false, destructive_hint = true)
     )]
     pub async fn delete_user(
         &self,
-        Parameters(params): Parameters<DeleteParams>,
+        Parameters(params): Parameters<GetByIdParams>,
     ) -> Result<CallToolResult, McpError> {
-        delete_resource(self.gateway(), "users", &params, "deleting the user").await
+        delete_resource_plain(self.gateway(), "users", &params.id, "deleting the user").await
     }
 
     /// List user groups.

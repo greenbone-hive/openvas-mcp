@@ -96,6 +96,9 @@ jobs:
       - name: Install PyYAML
         run: python3 -m pip install --user pyyaml
 
+      - name: Test the drift detector
+        run: python3 -m unittest tests.test_gateway_sync_check
+
       - name: Verify every gateway operation maps to a tool (and vice versa)
         run: python3 scripts/gateway_sync_check.py --spec rust-gvm-api/spec/rest-api
 

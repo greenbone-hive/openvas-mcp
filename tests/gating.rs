@@ -85,16 +85,16 @@ async fn toolset_selection_limits_exposure() {
 async fn default_tool_count_matches_wired_toolsets() {
     let server = MockServer::start().await;
     let mcp = GvmMcpServer::new(config_with_args(&server, &[])).unwrap();
-    // 89 read tools + 82 writes across every non-identity gateway family
+    // 90 read tools + 84 writes across every non-identity gateway family
     // (see docs/gateway-sync.md for the endpoint → tool matrix). A mismatch
     // means a router was not wired into server.rs (or a tool was added
     // without updating this inventory).
-    assert_eq!(mcp.tool_names().len(), 171, "got: {:?}", mcp.tool_names());
+    assert_eq!(mcp.tool_names().len(), 174, "got: {:?}", mcp.tool_names());
 
     let read_only = GvmMcpServer::new(config_with_args(&server, &["--read-only"])).unwrap();
     // Every mutating tool disappears in read-only mode (report drill-down,
     // export and download stay: they mutate nothing durable).
-    assert_eq!(read_only.tool_names().len(), 89);
+    assert_eq!(read_only.tool_names().len(), 90);
     assert!(
         !read_only
             .tool_names()
@@ -133,9 +133,9 @@ async fn identity_toolset_is_opt_in() {
     ))
     .unwrap();
     let names = with_identity.tool_names();
-    // 171 default + 23 identity (5 users + 5 groups + 5 roles +
+    // 174 default + 23 identity (5 users + 5 groups + 5 roles +
     // 5 permissions + 3 user-settings).
-    assert_eq!(names.len(), 194, "got: {names:?}");
+    assert_eq!(names.len(), 197, "got: {names:?}");
     for expected in [
         "openvas_list_users",
         "openvas_create_user",
@@ -147,13 +147,13 @@ async fn identity_toolset_is_opt_in() {
         assert!(names.contains(&expected.to_string()), "missing {expected}");
     }
 
-    // Identity + read-only: default reads (89) plus the 10 identity reads.
+    // Identity + read-only: default reads (90) plus the 10 identity reads.
     let read_only = GvmMcpServer::new(config_with_args(
         &server,
         &["--toolsets", "default,identity", "--read-only"],
     ))
     .unwrap();
-    assert_eq!(read_only.tool_names().len(), 99);
+    assert_eq!(read_only.tool_names().len(), 100);
     assert!(
         read_only
             .tool_names()

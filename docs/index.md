@@ -4,7 +4,7 @@ OpenVAS-MCP (`gvm-mcp`) is a [Model Context Protocol](https://modelcontextprotoc
 server for Greenbone Vulnerability Management (OpenVAS). It lets an AI
 assistant such as Claude, GitHub Copilot or Cursor operate your scanner in
 plain language: create targets, run scans and compliance audits, read reports,
-look up CVEs and tune scan configurations through 194 tools that mirror the
+look up CVEs and tune scan configurations through 197 tools that mirror the
 gvmd API one to one.
 
 The server talks only to the [rust-gvm-api](https://github.com/greenbone-hive/rust-gvm-api)
@@ -19,7 +19,7 @@ MCP client (Claude, IDEs, agents)
     gvm-mcp
       │  HTTP/JSON, forwards the caller's gvmd identity
       ▼
-rust-gvm-api REST gateway        /api/v1
+rust-gvm-api REST gateway        /gvm/public/v1
       │  GMP over Unix socket
       ▼
     gvmd

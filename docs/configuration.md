@@ -8,7 +8,7 @@ environment variables, and both override the built-in defaults.
 
 | Flag | Environment | Default | Purpose |
 | ---- | ----------- | ------- | ------- |
-| `--gateway-url` | `GVM_GATEWAY_URL` | `http://127.0.0.1:8080` | Gateway origin, without `/api/v1` |
+| `--gateway-url` | `GVM_GATEWAY_URL` | `http://127.0.0.1:8080` | Gateway origin, without `/gvm/public/v1` |
 | `--username` | `GVM_USERNAME` | – | gvmd username of the fallback identity |
 | `--password` | `GVM_PASSWORD` | – | gvmd password of the fallback identity |
 | `--password-file` | `GVM_PASSWORD_FILE` | – | File containing the password; takes precedence over `--password` |

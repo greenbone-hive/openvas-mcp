@@ -101,12 +101,11 @@ Delete a role (to the trashcan by default; `ultimate` deletes permanently).
 
 **Delete user** · destructive
 
-Delete a user account (to the trashcan by default; `ultimate` deletes permanently).
+Delete a user account. Unlike other delete tools there is no `ultimate` option: gvmd offers no caller-selectable permanence mode for users, so treat the deletion as permanent.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | string | yes | Resource UUID |
-| `ultimate` | boolean | no | Permanently delete instead of moving to the trashcan (default false) |
 
 ### `openvas_get_group`
 

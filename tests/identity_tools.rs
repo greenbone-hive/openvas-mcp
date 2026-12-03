@@ -10,7 +10,7 @@ use gvm_mcp::mcp::tools::identity::{
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use support::config_with_args;
-use wiremock::matchers::{body_json, method, path};
+use wiremock::matchers::{body_json, method, path, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn json_of(result: &CallToolResult) -> serde_json::Value {
@@ -40,7 +40,7 @@ async fn identity_server() -> (MockServer, GvmMcpServer) {
 async fn list_users_summarizes_roles_and_groups() {
     let (server, mcp) = identity_server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/users"))
+        .and(path("/gvm/public/v1/users"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{
                 "id": "u-1", "name": "admin", "writable": true, "inUse": false,
@@ -68,7 +68,7 @@ async fn list_users_summarizes_roles_and_groups() {
 async fn create_user_sends_roles_and_auth_type() {
     let (server, mcp) = identity_server().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/users"))
+        .and(path("/gvm/public/v1/users"))
         .and(body_json(serde_json::json!({
             "name": "auditor",
             "password": "s3cret!",
@@ -99,14 +99,14 @@ async fn user_settings_list_and_update() {
     let (server, mcp) = identity_server().await;
     // UserSettingList has no pagination per the spec.
     Mock::given(method("GET"))
-        .and(path("/api/v1/user-settings"))
+        .and(path("/gvm/public/v1/user-settings"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{"id": "s-1", "name": "Rows Per Page", "value": "50"}]
         })))
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/user-settings/s-1"))
+        .and(path("/gvm/public/v1/user-settings/s-1"))
         .and(body_json(serde_json::json!({"value": "100"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "s-1", "name": "Rows Per Page", "value": "100"
@@ -137,7 +137,7 @@ async fn user_settings_list_and_update() {
 async fn get_permission_passthrough() {
     let (server, mcp) = identity_server().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/permissions/p-1"))
+        .and(path("/gvm/public/v1/permissions/p-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "p-1", "name": "get_tasks", "writable": true, "inUse": false,
             "subjectType": "role",
@@ -155,4 +155,24 @@ async fn get_permission_passthrough() {
     let json = json_of(&result);
     assert_eq!(json["subject"]["name"], "Observers");
     assert_eq!(json["resource"]["id"], "t-1");
+}
+
+#[tokio::test]
+async fn delete_user_never_sends_ultimate() {
+    // rust-gvm-api 0.6.0 rejects `ultimate` on user deletion with 400: gvmd
+    // has no caller-selectable permanence mode for users.
+    let (server, mcp) = identity_server().await;
+    Mock::given(method("DELETE"))
+        .and(path("/gvm/public/v1/users/u-1"))
+        .and(query_param_is_missing("ultimate"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let result = mcp
+        .delete_user(Parameters(GetByIdParams { id: "u-1".into() }))
+        .await
+        .unwrap();
+    assert_eq!(json_of(&result)["deleted"], true);
 }

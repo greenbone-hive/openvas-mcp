@@ -42,7 +42,7 @@ async fn create_target_sends_exact_camel_case_body() {
     let (server, mcp) = server_with_login().await;
     // Exact body match: unset optionals must be omitted entirely.
     Mock::given(method("POST"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(body_json(serde_json::json!({
             "name": "webservers",
             "hosts": ["10.0.0.0/24"],
@@ -68,6 +68,7 @@ async fn create_target_sends_exact_camel_case_body() {
             smb_credential_id: None,
             esxi_credential_id: None,
             snmp_credential_id: None,
+            source: None,
         }))
         .await
         .unwrap();
@@ -78,7 +79,7 @@ async fn create_target_sends_exact_camel_case_body() {
 async fn update_target_puts_partial_body_and_returns_updated_resource() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/targets/tg-1"))
+        .and(path("/gvm/public/v1/targets/tg-1"))
         .and(body_json(serde_json::json!({"name": "renamed"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "tg-1", "name": "renamed", "hosts": ["10.0.0.0/24"]
@@ -102,6 +103,7 @@ async fn update_target_puts_partial_body_and_returns_updated_resource() {
             smb_credential_id: None,
             esxi_credential_id: None,
             snmp_credential_id: None,
+            source: None,
         }))
         .await
         .unwrap();
@@ -112,7 +114,7 @@ async fn update_target_puts_partial_body_and_returns_updated_resource() {
 async fn delete_target_supports_ultimate() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/targets/tg-1"))
+        .and(path("/gvm/public/v1/targets/tg-1"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -133,7 +135,7 @@ async fn delete_target_supports_ultimate() {
 async fn update_task_puts_camel_case_bindings() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("PUT"))
-        .and(path("/api/v1/tasks/t-1"))
+        .and(path("/gvm/public/v1/tasks/t-1"))
         .and(body_json(serde_json::json!({
             "scanConfigId": "sc-2",
             "scheduleId": "sch-1"
@@ -169,7 +171,7 @@ async fn update_task_puts_camel_case_bindings() {
 async fn create_credential_maps_type_key() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/credentials"))
+        .and(path("/gvm/public/v1/credentials"))
         .and(body_json(serde_json::json!({
             "name": "root-ssh",
             "type": "up",
@@ -197,6 +199,7 @@ async fn create_credential_maps_type_key() {
             credential_store_id: None,
             vault_id: None,
             host_identifier: None,
+            active_directory: None,
         }))
         .await
         .unwrap();
@@ -207,7 +210,7 @@ async fn create_credential_maps_type_key() {
 async fn create_alert_sends_data_maps() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/alerts"))
+        .and(path("/gvm/public/v1/alerts"))
         .and(body_json(serde_json::json!({
             "name": "mail on done",
             "event": "task_run_status_changed",
@@ -242,7 +245,7 @@ async fn create_alert_sends_data_maps() {
 async fn create_note_and_override_send_nvt_oid() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/notes"))
+        .and(path("/gvm/public/v1/notes"))
         .and(body_json(serde_json::json!({
             "nvtOid": "1.3.6.1.4.1.25623.1.0.100315",
             "text": "accepted risk",
@@ -253,7 +256,7 @@ async fn create_note_and_override_send_nvt_oid() {
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/overrides"))
+        .and(path("/gvm/public/v1/overrides"))
         .and(body_json(serde_json::json!({
             "nvtOid": "1.3.6.1.4.1.25623.1.0.100315",
             "text": "false positive",
@@ -304,7 +307,7 @@ async fn delete_report_hits_reports_endpoint_without_ultimate() {
     // The gateway rejects `ultimate` on report deletion with 400, so the
     // tool must never send a query string here.
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/reports/rep-1"))
+        .and(path("/gvm/public/v1/reports/rep-1"))
         .and(wiremock::matchers::query_param_is_missing("ultimate"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -322,7 +325,7 @@ async fn delete_report_hits_reports_endpoint_without_ultimate() {
 async fn write_conflict_is_a_legible_tool_error() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/targets/tg-1"))
+        .and(path("/gvm/public/v1/targets/tg-1"))
         .respond_with(problem_response(409, "conflict", "Target In Use"))
         .mount(&server)
         .await;

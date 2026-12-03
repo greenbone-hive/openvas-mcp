@@ -7,6 +7,13 @@ operation to the MCP tool that serves it, and fails when either side drifts:
 * an operation in the spec that no tool serves  -> MISSING (add a tool)
 * a tool whose operation left the spec           -> STALE (remove the tool)
 * a mapped tool name that does not exist in src  -> BROKEN (rename)
+* an operation served outside the route prefixes
+  the gateway client constructs                   -> ROUTE (move the client)
+
+Operations are compared by their effective URL: the path joined to the base
+URL of the nearest ``servers`` entry (operation, path item, then document
+root). The expected prefixes are read from ``src/gateway/client.rs``, so a
+gateway that only moves its base path is reported as drift as well.
 
 It also renders ``docs/gateway-sync.md`` (the endpoint -> tool matrix).
 
@@ -31,6 +38,7 @@ except ImportError:  # pragma: no cover
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TOOLS_DIR = os.path.join(ROOT, "src", "mcp", "tools")
+CLIENT_SOURCE = os.path.join(ROOT, "src", "gateway", "client.rs")
 
 # Operations that are intentionally not tools. Everything else must map.
 NOT_APPLICABLE = {
@@ -38,10 +46,12 @@ NOT_APPLICABLE = {
     ("GET", "/session"): "stateless pass-through: no persistent gateway session is held",
     ("DELETE", "/session"): "stateless pass-through: no persistent gateway session is held",
     ("GET", "/openapi.json"): "documentation route; not a workflow",
+    ("POST", "/agents/inventory-token"): "confidential token: a tool result would place it in the model context and client transcripts",
 }
 
-# Operations served by a tool that also serves others (probe calls).
-SHARED = {
+# Probe operations, relative to the client's probe prefix. They are served by
+# a tool that also serves other operations.
+PROBES = {
     ("GET", "/health"): "openvas_test_connection",
     ("GET", "/ready"): "openvas_test_connection",
 }
@@ -90,6 +100,9 @@ EXPLICIT = {
     ("PUT", "/scan-configs/{id}/family-selection"): "openvas_set_scan_config_family_selection",
     ("PUT", "/scan-configs/{id}/families/{family}/nvts"): "openvas_set_scan_config_nvt_selection",
     ("POST", "/credential-stores/{id}/actions/verify"): "openvas_verify_credential_store",
+    ("POST", "/credentials/{id}/actions/verify-active-directory"): "openvas_verify_active_directory_credential",
+    ("POST", "/active-directory/credential-verifications"): "openvas_verify_active_directory_connector",
+    ("POST", "/active-directory/object-searches"): "openvas_search_active_directory_objects",
     ("POST", "/agents/sync"): "openvas_sync_agents",
     ("GET", "/agents/{id}/support-bundle"): "openvas_get_agent_support_bundle",
     ("PUT", "/agent-control-scan-configs/{id}"): "openvas_update_agent_control_scan_config",
@@ -108,17 +121,20 @@ def tool_for(method: str, path: str) -> str | None:
     key = (method, path)
     if key in EXPLICIT:
         return EXPLICIT[key]
-    if key in SHARED:
-        return SHARED[key]
     parts = path.strip("/").split("/")
     res = parts[0]
     if res == "reports" and len(parts) == 3 and parts[1] == "{id}" and parts[2] in REPORT_PAGE:
         return f"openvas_get_report_{REPORT_PAGE[parts[2]]}"
     if len(parts) == 1:
+        if method == "GET" and res in LIST_NAME:
+            return LIST_NAME[res]
+        stem = STEM.get(res)
+        if not stem:
+            return None
         if method == "GET":
-            return LIST_NAME.get(res) or f"openvas_list_{STEM[res]}s"
+            return f"openvas_list_{stem}s"
         if method == "POST":
-            return f"openvas_create_{STEM[res]}"
+            return f"openvas_create_{stem}"
     if len(parts) == 2 and parts[1] == "{id}":
         stem = STEM.get(res)
         if not stem:
@@ -158,18 +174,96 @@ def deref(node, cur_file):
     return node, cur_file
 
 
+def server_base(node) -> str | None:
+    """Base path of the first ``servers`` entry of ``node``, if it has one."""
+    servers = node.get("servers") if isinstance(node, dict) else None
+    if not servers:
+        return None
+    url = str(servers[0].get("url", "/"))
+    # An absolute server URL contributes only its path.
+    url = re.sub(r"^[a-z][a-z0-9+.-]*://[^/]*", "", url, flags=re.IGNORECASE)
+    return "/" + url.strip("/") if url.strip("/") else ""
+
+
 def operations(spec_dir: str):
+    """Every operation as (method, effective URL, operationId, tag)."""
     root_file = os.path.join(spec_dir, "openapi.yaml")
     root = load(root_file)
+    root_base = server_base(root) or ""
     ops = []
     for path, item in root["paths"].items():
         item, f = deref(item, root_file)
+        item_base = server_base(item)
         for method in ("get", "post", "put", "patch", "delete"):
             if method in item:
                 op = item[method]
-                ops.append((method.upper(), path, op.get("operationId", "-"), (op.get("tags") or ["-"])[0]))
+                base = server_base(op)
+                if base is None:
+                    base = item_base if item_base is not None else root_base
+                ops.append((method.upper(), base + path, op.get("operationId", "-"),
+                            (op.get("tags") or ["-"])[0]))
     ops.sort(key=lambda o: (o[1], o[0]))
     return root.get("info", {}).get("version", "?"), ops
+
+
+def client_prefixes(source: str = CLIENT_SOURCE) -> tuple[str, str]:
+    """The API and probe route prefixes the gateway client constructs."""
+    with open(source) as fh:
+        text = fh.read()
+    found = {}
+    for name in ("API_PREFIX", "PROBE_PREFIX"):
+        m = re.search(rf"const {name}: \[&str; \d+\] = \[([^\]]*)\];", text)
+        if m is None:
+            sys.exit(f"{source}: cannot find the {name} constant")
+        found[name] = "/" + "/".join(re.findall(r'"([^"]*)"', m.group(1)))
+    return found["API_PREFIX"], found["PROBE_PREFIX"]
+
+
+def relative_to(url: str, prefix: str) -> str | None:
+    """``url`` below ``prefix`` as a path with a leading slash, else None."""
+    if url.startswith(prefix + "/"):
+        return url[len(prefix):]
+    return None
+
+
+def check(spec_dir: str, tools: dict[str, str], api_prefix: str, probe_prefix: str):
+    """Compare the spec with the tool surface: (version, ops, rows, problems)."""
+    version, ops = operations(spec_dir)
+    used: Counter = Counter()
+    rows = []
+    problems = []
+    for method, url, op_id, tag in ops:
+        path = relative_to(url, api_prefix)
+        probe = relative_to(url, probe_prefix)
+        if path is not None:
+            shown = path
+            key = (method, path)
+            if key in NOT_APPLICABLE:
+                rows.append((tag, method, shown, op_id, "—", f"n/a: {NOT_APPLICABLE[key]}"))
+                continue
+            tool = tool_for(method, path)
+        elif probe is not None and (method, probe) in PROBES:
+            shown = url
+            tool = PROBES[(method, probe)]
+        else:
+            problems.append(f"ROUTE    {method} {url} ({op_id}): outside the client's "
+                            f"route prefixes ({api_prefix}, probes under {probe_prefix})")
+            rows.append((tag, method, url, op_id, "—", "ROUTE"))
+            continue
+        if tool is None:
+            problems.append(f"MISSING  {method} {shown} ({op_id}): no tool maps to this operation")
+            rows.append((tag, method, shown, op_id, "—", "MISSING"))
+            continue
+        if tool not in tools:
+            problems.append(f"BROKEN   {method} {shown} -> {tool}: tool not found in src/mcp/tools")
+            rows.append((tag, method, shown, op_id, tool, "BROKEN"))
+            continue
+        used[tool] += 1
+        rows.append((tag, method, shown, op_id, tool, "ok"))
+    for tool in sorted(tools):
+        if tool not in used:
+            problems.append(f"STALE    {tool} ({tools[tool]}.rs): no operation in the spec uses it")
+    return version, ops, rows, problems
 
 
 def source_tools() -> dict[str, str]:
@@ -189,30 +283,9 @@ def main() -> int:
     ap.add_argument("--write-doc", action="store_true", help="render docs/gateway-sync.md")
     args = ap.parse_args()
 
-    version, ops = operations(args.spec)
     tools = source_tools()
-    used: Counter = Counter()
-    rows = []
-    problems = []
-    for method, path, op_id, tag in ops:
-        key = (method, path)
-        if key in NOT_APPLICABLE:
-            rows.append((tag, method, path, op_id, "—", f"n/a: {NOT_APPLICABLE[key]}"))
-            continue
-        tool = tool_for(method, path)
-        if tool is None:
-            problems.append(f"MISSING  {method} {path} ({op_id}): no tool maps to this operation")
-            rows.append((tag, method, path, op_id, "—", "MISSING"))
-            continue
-        if tool not in tools:
-            problems.append(f"BROKEN   {method} {path} -> {tool}: tool not found in src/mcp/tools")
-            rows.append((tag, method, path, op_id, tool, "BROKEN"))
-            continue
-        used[tool] += 1
-        rows.append((tag, method, path, op_id, tool, "ok"))
-    for tool in sorted(tools):
-        if tool not in used:
-            problems.append(f"STALE    {tool} ({tools[tool]}.rs): no operation in the spec uses it")
+    api_prefix, probe_prefix = client_prefixes()
+    version, ops, rows, problems = check(args.spec, tools, api_prefix, probe_prefix)
 
     mapped_ops = sum(1 for r in rows if r[5] == "ok")
     print(f"gateway spec {version}: {len(ops)} operations over {len({o[1] for o in ops})} paths")
@@ -230,7 +303,9 @@ def main() -> int:
             fh.write("# Gateway ↔ MCP tool sync matrix\n\n")
             fh.write(f"Generated by `scripts/gateway_sync_check.py` against rust-gvm-api "
                      f"spec **{version}** ({len(ops)} operations, "
-                     f"{len({o[1] for o in ops})} paths). Every operation maps to exactly "
+                     f"{len({o[1] for o in ops})} paths). Paths are relative to the API "
+                     f"base `{api_prefix}`; the probes are shown with their full path. Every "
+                     "operation maps to exactly "
                      "one MCP tool unless marked not applicable; every tool serves at least "
                      "one operation. Re-run the script after pulling a new gateway spec; it "
                      "exits non-zero on drift.\n\n")

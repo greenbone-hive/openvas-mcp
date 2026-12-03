@@ -109,7 +109,7 @@ async fn inbound_authorization_is_forwarded_to_the_gateway() {
     // caller's bearer token — proving the inbound Authorization is forwarded,
     // overriding the configured fallback Basic credential.
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", "Bearer caller-token"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{"id": "tg-1", "name": "webservers", "hosts": ["10.0.0.0/24"]}],

@@ -11,21 +11,21 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 async fn mount_healthy_gateway(server: &MockServer) {
     Mock::given(method("GET"))
-        .and(path("/health"))
+        .and(path("/gvm/health"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "status": "ok"
         })))
         .mount(server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/ready"))
+        .and(path("/gvm/ready"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "status": "ready"
         })))
         .mount(server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/version"))
+        .and(path("/gvm/public/v1/version"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "apiVersion": "0.1.0",
             "gmpVersion": "22.7"
@@ -34,7 +34,7 @@ async fn mount_healthy_gateway(server: &MockServer) {
         .await;
     // The auth probe: the request must carry the fallback Basic credential.
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [],
@@ -82,28 +82,28 @@ async fn unreachable_gateway_is_a_legible_tool_error() {
     assert_eq!(result.is_error, Some(true));
     let text = text_of(&result);
     assert!(text.contains("gateway unreachable"), "got: {text}");
-    assert!(text.contains("GET /health"), "got: {text}");
+    assert!(text.contains("GET /gvm/health"), "got: {text}");
 }
 
 #[tokio::test]
 async fn bad_credentials_are_a_legible_tool_error() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/health"))
+        .and(path("/gvm/health"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "status": "ok"
         })))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/ready"))
+        .and(path("/gvm/ready"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "status": "ready"
         })))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/version"))
+        .and(path("/gvm/public/v1/version"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "apiVersion": "0.1.0",
             "gmpVersion": "22.7"
@@ -112,7 +112,7 @@ async fn bad_credentials_are_a_legible_tool_error() {
         .await;
     // The gateway rejects the identity → the auth probe 401s.
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(problem_response(401, "unauthorized", "Unauthorized"))
         .mount(&server)
         .await;

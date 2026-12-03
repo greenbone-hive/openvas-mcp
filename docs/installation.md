@@ -13,7 +13,9 @@ below.
    containers.
 2. The rust-gvm-api gateway attached to gvmd's Unix socket and listening on
    HTTP. Its `compose.yaml` brings up a full local gvmd + gateway stack and
-   publishes the gateway on `127.0.0.1:8080`.
+   publishes the gateway on `127.0.0.1:8080`. Version 0.8.0 or later is
+   required: that release moved the API to `/gvm/public/v1` and the probes to
+   `/gvm/health` and `/gvm/ready`, without aliases for the former paths.
 3. A gvmd identity to authenticate with. `gvm-mcp` forwards a caller's gvmd
    identity to the gateway (see [Authentication](authentication.md)); for
    stdio clients, configure a fallback account and pair it with `--read-only`
@@ -22,8 +24,8 @@ below.
 Verify the gateway before starting the server:
 
 ```bash
-curl -fsS http://localhost:8080/health
-curl -fsS http://localhost:8080/ready
+curl -fsS http://localhost:8080/gvm/health
+curl -fsS http://localhost:8080/gvm/ready
 ```
 
 ## Option 1: Docker (streamable HTTP)

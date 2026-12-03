@@ -291,7 +291,7 @@ pub async fn delete_resource(
 
 /// Delete tool body for resources whose gateway route has no `ultimate`
 /// option (reports, audits, policies, hosts, operating systems, generic
-/// assets, agents). Sending `ultimate` to those routes is rejected by the
+/// assets, agents, users). Sending `ultimate` to those routes is rejected by the
 /// gateway, so the parameter is not even offered.
 pub async fn delete_resource_plain(
     gateway: &GatewayClient,

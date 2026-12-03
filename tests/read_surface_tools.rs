@@ -41,7 +41,7 @@ fn pagination() -> serde_json::Value {
 /// Mount a list endpoint fixture returning one spec-shaped row.
 async fn mount_list(server: &MockServer, resource: &str, row: serde_json::Value) {
     Mock::given(method("GET"))
-        .and(path(format!("/api/v1/{resource}")))
+        .and(path(format!("/gvm/public/v1/{resource}")))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [row],
             "pagination": pagination()
@@ -139,7 +139,7 @@ async fn schedules_list_summarizes() {
 async fn credential_stores_list_summarizes() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/credential-stores"))
+        .and(path("/gvm/public/v1/credential-stores"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{
                 "id": "default", "name": "gvmd", "provider": "gvmd",
@@ -420,7 +420,7 @@ async fn nvts_search_get_and_families() {
     )
     .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/nvts/1.3.6.1.4.1.25623.1.0.100315"))
+        .and(path("/gvm/public/v1/nvts/1.3.6.1.4.1.25623.1.0.100315"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "oid": "1.3.6.1.4.1.25623.1.0.100315", "name": "OpenSSH check",
             "tags": "full tag string"
@@ -458,7 +458,7 @@ async fn nvts_search_get_and_families() {
 async fn feeds_list_handles_missing_pagination() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/feeds"))
+        .and(path("/gvm/public/v1/feeds"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{"type": "NVT", "name": "Greenbone Community Feed", "version": "202608090510", "currentlySyncing": false}]
         })))
@@ -478,7 +478,7 @@ async fn feeds_list_handles_missing_pagination() {
 async fn get_passthrough_returns_full_gateway_json() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/scan-configs/sc-1"))
+        .and(path("/gvm/public/v1/scan-configs/sc-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "sc-1", "name": "Full and fast",
             "familyCount": 60, "nvtCount": 90000,
@@ -499,7 +499,7 @@ async fn get_passthrough_returns_full_gateway_json() {
 async fn read_tool_404_is_a_legible_tool_error() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/schedules/missing"))
+        .and(path("/gvm/public/v1/schedules/missing"))
         .respond_with(problem_response(404, "not_found", "Resource Not Found"))
         .mount(&server)
         .await;

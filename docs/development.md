@@ -33,11 +33,12 @@ unchanged.
 
 ## Gateway contract
 
-The gateway's `spec/rest-api` (currently contract 0.5.0: 121 paths, 199
-operations) is the source of truth for the tool surface. 195 operations map
-to exactly one tool each; the remaining four (session create, inspect and
-delete, and the OpenAPI document) do not apply to a stateless pass-through
-server. `scripts/gateway_sync_check.py` resolves the spec, maps every
+The gateway's `spec/rest-api` (currently contract 0.8.2: 125 paths, 203
+operations) is the source of truth for the tool surface. 198 operations map
+to exactly one tool each; the remaining five do not become tools: session
+create, inspect and delete and the OpenAPI document do not apply to a
+pass-through server, and the agent inventory token is confidential, so a tool
+result would place it in the model context. `scripts/gateway_sync_check.py` resolves the spec, maps every
 operation to a tool, reports missing, stale or broken mappings, and with
 `--write-doc` renders [gateway-sync.md](gateway-sync.md). CI runs the same
 check against the gateway's `main` branch.

@@ -122,7 +122,8 @@ impl GvmMcpServer {
             .set_opt("sshCredentialId", params.ssh_credential_id)
             .set_opt("smbCredentialId", params.smb_credential_id)
             .set_opt("esxiCredentialId", params.esxi_credential_id)
-            .set_opt("snmpCredentialId", params.snmp_credential_id);
+            .set_opt("snmpCredentialId", params.snmp_credential_id)
+            .set_opt_json("source", params.source);
         create_resource(self.gateway(), "targets", body, "creating the target").await
     }
 
@@ -152,7 +153,8 @@ impl GvmMcpServer {
             .set_opt("sshCredentialId", params.ssh_credential_id)
             .set_opt("smbCredentialId", params.smb_credential_id)
             .set_opt("esxiCredentialId", params.esxi_credential_id)
-            .set_opt("snmpCredentialId", params.snmp_credential_id);
+            .set_opt("snmpCredentialId", params.snmp_credential_id)
+            .set_opt_json("source", params.source);
         update_resource(
             self.gateway(),
             &["targets", &params.id],
@@ -510,6 +512,17 @@ pub struct CreateTargetParams {
     pub esxi_credential_id: Option<String>,
     /// SNMP credential UUID for authenticated scans
     pub snmp_credential_id: Option<String>,
+    /// Provenance of the target (default: manual). gvmd builds without
+    /// target provenance accept the value but neither store nor return it
+    pub source: Option<TargetSource>,
+}
+
+/// Where a scan target's host list comes from.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TargetSource {
+    Manual,
+    ActiveDirectory,
 }
 
 /// Arguments for `openvas_update_target`: all fields optional, omitted
@@ -532,6 +545,9 @@ pub struct UpdateTargetParams {
     pub smb_credential_id: Option<String>,
     pub esxi_credential_id: Option<String>,
     pub snmp_credential_id: Option<String>,
+    /// Provenance of the target (omit to keep the stored value). gvmd
+    /// builds without target provenance accept the value but ignore it
+    pub source: Option<TargetSource>,
 }
 
 /// Arguments for `openvas_create_oci_image_target`.
@@ -583,6 +599,8 @@ pub struct UpdateWebApplicationTargetParams {
     pub comment: Option<String>,
     /// Replacement start URLs (at least one)
     pub urls: Option<Vec<String>>,
+    /// Replacement excluded URLs. Omit to keep the current exclusions; an
+    /// empty list is rejected by the gateway
     pub exclude_urls: Option<Vec<String>>,
     pub credential_id: Option<String>,
 }

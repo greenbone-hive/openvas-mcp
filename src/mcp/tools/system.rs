@@ -16,7 +16,7 @@ use super::common::{get_passthrough, json_result};
 struct TestConnectionReport {
     gateway_url: String,
     gateway_status: String,
-    /// Readiness as reported by `GET /ready` (`ready` / `notReady`).
+    /// Readiness as reported by `GET /gvm/ready` (`ready` / `notReady`).
     gateway_readiness: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     gateway_readiness_reason: Option<String>,
@@ -43,7 +43,7 @@ impl GvmMcpServer {
             Ok(health) => health,
             Err(err) => {
                 return Ok(gateway_tool_error(
-                    "checking gateway liveness (GET /health)",
+                    "checking gateway liveness (GET /gvm/health)",
                     &err,
                 ));
             }
@@ -53,7 +53,7 @@ impl GvmMcpServer {
             Ok(readiness) => readiness,
             Err(err) => {
                 return Ok(gateway_tool_error(
-                    "checking gateway readiness (GET /ready)",
+                    "checking gateway readiness (GET /gvm/ready)",
                     &err,
                 ));
             }
@@ -63,7 +63,7 @@ impl GvmMcpServer {
             Ok(version) => version,
             Err(err) => {
                 return Ok(gateway_tool_error(
-                    "querying gvmd version (GET /api/v1/version)",
+                    "querying gvmd version (GET /gvm/public/v1/version)",
                     &err,
                 ));
             }
@@ -78,7 +78,7 @@ impl GvmMcpServer {
             .await
         {
             return Ok(gateway_tool_error(
-                "verifying gateway credentials (GET /api/v1/targets)",
+                "verifying gateway credentials (GET /gvm/public/v1/targets)",
                 &err,
             ));
         }
@@ -110,7 +110,7 @@ impl GvmMcpServer {
         match self.gateway().version().await {
             Ok(version) => json_result(&version),
             Err(err) => Ok(gateway_tool_error(
-                "querying gvmd version (GET /api/v1/version)",
+                "querying gvmd version (GET /gvm/public/v1/version)",
                 &err,
             )),
         }

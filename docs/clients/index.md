@@ -32,7 +32,7 @@ than in a plain config file; see [Configuration](../configuration.md).
 ## First contact
 
 Ask the assistant to run `openvas_test_connection`. It verifies, in order,
-gateway liveness (`GET /health`), gateway readiness (`GET /ready`), the
+gateway liveness (`GET /gvm/health`), gateway readiness (`GET /gvm/ready`), the
 gvmd/GMP version and one authenticated call confirming that the forwarded
 identity is accepted. Each failure produces a distinct, actionable message
 (gateway down, gvmd unreachable, bad credentials), so this one call separates

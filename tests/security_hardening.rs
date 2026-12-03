@@ -33,7 +33,7 @@ async fn redirects_are_not_followed() {
     // A redirect to a different origin must surface as an error, never as a
     // second request carrying the Authorization header.
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(
             ResponseTemplate::new(302).insert_header("location", "http://evil.example/steal"),
         )
@@ -54,7 +54,7 @@ async fn oversized_artifact_is_refused_before_buffering() {
     let server = MockServer::start().await;
     let big = vec![b'x'; 64 * 1024];
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-1/result"))
+        .and(path("/gvm/public/v1/jobs/job-1/result"))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_bytes(big)
@@ -77,7 +77,7 @@ async fn oversized_artifact_is_refused_before_buffering() {
     // exports (which were previously returned inline without any bound).
     let mcp = GvmMcpServer::new(config_for(&server)).unwrap();
     Mock::given(method("GET"))
-        .and(path("/api/v1/jobs/job-2/result"))
+        .and(path("/gvm/public/v1/jobs/job-2/result"))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_bytes(vec![b'{'; 4 * 1024 * 1024])
@@ -106,7 +106,7 @@ async fn call_list_targets_over_http(
 ) -> serde_json::Value {
     let gateway = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [], "pagination": {"page": 1, "perPage": 25, "total": 0, "totalPages": 0}
         })))

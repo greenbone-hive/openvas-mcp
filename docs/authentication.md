@@ -24,7 +24,7 @@ gateway answers `401`, which surfaces as a legible tool error.
 ## Gateway sessions
 
 In the default `session` mode a `Basic` identity (the fallback or a forwarded
-`Basic` header) is logged into the gateway once with `POST /api/v1/session`,
+`Basic` header) is logged into the gateway once with `POST /gvm/public/v1/session`,
 and its requests then carry the returned bearer token:
 
 - The pool is keyed by a SHA-256 digest of the `Authorization` value, so a

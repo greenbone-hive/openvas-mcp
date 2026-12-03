@@ -43,7 +43,7 @@ fn pagination() -> serde_json::Value {
 async fn list_targets_passes_filters_and_summarizes_rows() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(query_param("filter", "name~web"))
         .and(query_param("page", "2"))
         .and(query_param("perPage", "10"))
@@ -85,7 +85,7 @@ async fn list_targets_passes_filters_and_summarizes_rows() {
 async fn get_target_returns_full_details() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets/tg-1"))
+        .and(path("/gvm/public/v1/targets/tg-1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "id": "tg-1",
             "name": "webservers",
@@ -109,7 +109,7 @@ async fn get_target_returns_full_details() {
 async fn get_target_404_is_a_legible_tool_error() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets/missing"))
+        .and(path("/gvm/public/v1/targets/missing"))
         .respond_with(problem_response(404, "not_found", "Resource Not Found"))
         .mount(&server)
         .await;
@@ -130,7 +130,7 @@ async fn get_target_404_is_a_legible_tool_error() {
 async fn list_tasks_summarizes_status_and_reports() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/tasks"))
+        .and(path("/gvm/public/v1/tasks"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [{
                 "id": "t-1",
@@ -163,7 +163,7 @@ async fn list_tasks_summarizes_status_and_reports() {
 async fn create_task_sends_camel_case_body() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks"))
+        .and(path("/gvm/public/v1/tasks"))
         .and(body_partial_json(serde_json::json!({
             "name": "scan web",
             "targetId": "tg-1",
@@ -202,14 +202,14 @@ async fn create_task_sends_camel_case_body() {
 async fn start_and_resume_return_report_id() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks/t-1/start"))
+        .and(path("/gvm/public/v1/tasks/t-1/start"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(serde_json::json!({"reportId": "r-1"})),
         )
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks/t-1/resume"))
+        .and(path("/gvm/public/v1/tasks/t-1/resume"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(serde_json::json!({"reportId": "r-2"})),
         )
@@ -233,7 +233,7 @@ async fn start_and_resume_return_report_id() {
 async fn start_conflict_is_a_legible_tool_error() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks/t-1/start"))
+        .and(path("/gvm/public/v1/tasks/t-1/start"))
         .respond_with(problem_response(409, "conflict", "Task Already Running"))
         .mount(&server)
         .await;
@@ -250,7 +250,7 @@ async fn start_conflict_is_a_legible_tool_error() {
 async fn stop_task_accepts_empty_success_body() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks/t-1/stop"))
+        .and(path("/gvm/public/v1/tasks/t-1/stop"))
         .respond_with(ResponseTemplate::new(200))
         .mount(&server)
         .await;
@@ -266,13 +266,13 @@ async fn stop_task_accepts_empty_success_body() {
 async fn delete_task_defaults_to_trashcan_and_supports_ultimate() {
     let (server, mcp) = server_with_login().await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/tasks/t-1"))
+        .and(path("/gvm/public/v1/tasks/t-1"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("DELETE"))
-        .and(path("/api/v1/tasks/t-2"))
+        .and(path("/gvm/public/v1/tasks/t-2"))
         .and(query_param("ultimate", "true"))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
@@ -305,7 +305,7 @@ async fn write_tool_forwards_fallback_basic_credential() {
     // fallback Basic credential — proving gvm-mcp forwards an identity per
     // request rather than logging in and reusing a session token.
     Mock::given(method("POST"))
-        .and(path("/api/v1/tasks/t-1/start"))
+        .and(path("/gvm/public/v1/tasks/t-1/start"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(serde_json::json!({"reportId": "r-1"})),

@@ -19,13 +19,13 @@ fn config_for(server: &MockServer) -> Config {
 async fn per_request_mode_sends_fallback_basic_and_never_creates_a_session() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
-        .and(path("/api/v1/session"))
+        .and(path("/gvm/public/v1/session"))
         .respond_with(ResponseTemplate::new(500))
         .expect(0)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .and(header("authorization", EXPECTED_BASIC))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "data": [],
@@ -51,7 +51,7 @@ async fn per_request_mode_sends_fallback_basic_and_never_creates_a_session() {
 async fn problem_json_maps_to_typed_api_error() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets/missing"))
+        .and(path("/gvm/public/v1/targets/missing"))
         .respond_with(problem_response(404, "not_found", "Resource Not Found"))
         .mount(&server)
         .await;
@@ -74,7 +74,7 @@ async fn problem_json_maps_to_typed_api_error() {
 async fn rejected_identity_surfaces_as_401() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(problem_response(401, "unauthorized", "Unauthorized"))
         .mount(&server)
         .await;
@@ -92,7 +92,7 @@ async fn rejected_identity_surfaces_as_401() {
 async fn non_problem_error_maps_to_unexpected_status() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/api/v1/targets"))
+        .and(path("/gvm/public/v1/targets"))
         .respond_with(ResponseTemplate::new(500).set_body_string("plain text crash"))
         .mount(&server)
         .await;
