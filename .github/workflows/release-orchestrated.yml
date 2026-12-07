@@ -36,7 +36,7 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
 
       - name: Set up Python and pontos
-        uses: greenbone/actions/setup-pontos@c28cd1740972049d898f7ea2cdd871a94bd9bd77 # v3.36.24
+        uses: greenbone/actions/setup-pontos@c4d699b2609de8ca3c95b8b13f1744d3f401f3e7 # v3.36.26
 
       # setup-pontos currently leaves Python 3.10 first on PATH, while the
       # release-version validator uses the Python 3.11+ standard tomllib.
